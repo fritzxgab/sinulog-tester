@@ -4,17 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<link rel="icon" href="data:,">
+<link rel="icon" href="scanner/icon-192.png">
 <title>Sinulog Tester</title>
 <!--
   Sinulog Tester (Phase F): a trial of Firebase beside the Sinulog Tour of Duty Tracker. For test runs only.
-  The tracker spreadsheet is only read here, never written to. The live scanner and dashboard do not use this page.
+  This is the start page. The scanner is in scanner/, the map dashboard in dashboard/, the shared parts in lib/.
 
   Who can get in: the access rule in the Firebase console (Firestore Database > Rules), not this page.
-  What is read: columns A to E of the Test Volunteers tab. The list stays in this page and is gone when it is closed.
-  What is saved in Firebase: one small note per person, testerChecks/<user id> (page version and time).
-  firebaseConfig is meant to be public. Never put a password, a service account key or anyone's name in this file.
+  What is read from the tracker: columns A to E of the OLD tracker's Test Volunteers tab, only when "Load from the tracker" is pressed.
+  The list is saved in Firebase (roster/test) so phones can use it. No spreadsheet is ever written to.
+  Never put a password, a service account key or anyone's name in this file.
 
+  v1.1 25 Dec 2026  After the stress test: phones share one saved picture of the day instead of each reading everything (lib/bridge.js).
+  v1.0 25 Dec 2026  Scanner, map dashboard, live list, speed test, day check with hours, comparison and backup file (Tester F2b to F5).
   v0.1 22 Dec 2026  First version (Tester F2a): Google sign-in, Firebase check, read-only list of test volunteers.
 -->
 <style>
@@ -23,23 +25,25 @@
   body { margin:0; font:16px/1.45 Roboto, system-ui, "Segoe UI", Arial, sans-serif; color:#1f2937; background:#eef1f5; }
   header { background:var(--navy); color:#fff; padding:14px 16px; border-bottom:5px solid #f78c1e; }
   h1 { font-size:20px; margin:0; } header p { margin:2px 0 0; font-size:14px; }
-  main { max-width:760px; margin:0 auto; padding:14px 12px 40px; }
+  main { max-width:820px; margin:0 auto; padding:14px 12px 40px; }
   section { background:#fff; border-radius:12px; padding:14px 16px; margin-bottom:12px; }
   h2 { font-size:17px; margin:0 0 6px; } p { margin:4px 0 8px; }
-  button { font:inherit; min-height:46px; padding:10px 18px; border-radius:9px; border:1px solid var(--line); background:#fff; color:inherit; cursor:pointer; }
-  button.main { background:var(--navy); color:#fff; border-color:var(--navy); } button:disabled { opacity:.5; cursor:default; }
-  .st { padding:9px 12px; border-radius:8px; background:#f1f5f9; margin-top:8px; overflow-wrap:anywhere; }
+  button, .btn { font:inherit; min-height:46px; padding:10px 18px; border-radius:9px; border:1px solid var(--line); background:#fff; color:inherit; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:6px 0; }
+  .main { background:var(--navy); color:#fff; border-color:var(--navy); } button:disabled { opacity:.5; cursor:default; }
+  .danger { border-color:#b91c1c; color:#b91c1c; }
+  .st { padding:9px 12px; border-radius:8px; background:#f1f5f9; margin-top:8px; overflow-wrap:anywhere; white-space:pre-line; }
   .st.ok { background:#dcf5e3; color:#14532d; } .st.bad { background:#fde2e2; color:#7f1d1d; } .st:empty { display:none; }
-  input { width:100%; font:inherit; padding:10px 12px; border:1px solid #94a3b8; border-radius:8px; margin:10px 0 4px; }
-  ul { list-style:none; margin:0; padding:0; } li { padding:10px 0; border-top:1px solid #e2e8f0; }
-  li b { display:block; } .muted { color:var(--muted); font-size:14px; }
-  .tag { display:inline-block; font-size:13px; padding:1px 8px; border-radius:99px; background:#e2e8f0; margin:3px 4px 0 0; }
-  .tag.ok { background:#dcf5e3; color:#14532d; } .tag.no { background:#fdecc8; color:#7c4a03; }
+  input, select, textarea { font:inherit; padding:10px 12px; border:1px solid #94a3b8; border-radius:8px; max-width:100%; background:#fff; color:inherit; } textarea { width:100%; min-height:90px; }
+  ul { list-style:none; margin:0; padding:0; } li { padding:9px 0; border-top:1px solid #e2e8f0; } li b { display:block; }
+  .muted { color:var(--muted); font-size:14px; }
+  .wrap { overflow-x:auto; } table { border-collapse:collapse; width:100%; font-size:14px; } th, td { text-align:left; padding:7px 8px; border-bottom:1px solid #e2e8f0; white-space:pre-line; vertical-align:top; } th { background:#f1f5f9; }
+  details > summary { cursor:pointer; font-weight:600; padding:8px 0; }
   [hidden] { display:none !important; }
 </style>
 </head>
 <body>
-<header><h1>Sinulog Tester</h1><p>Test page only. Not for the deployment.</p></header>
+<header><h1>Sinulog Tester</h1><p>Practice only. Nothing here counts for the deployment.</p></header>
 <main>
   <section>
     <h2>1. Sign in</h2>
@@ -48,142 +52,194 @@
     <button id="out" hidden>Sign out</button>
     <div id="s1" class="st" role="status">Loading…</div>
   </section>
-  <section id="sheet" hidden>
+  <div id="app" hidden>
+  <section>
     <h2>2. Test volunteers</h2>
-    <p>Google will ask to let this page view your Google Sheets. It opens only the tracker, and it cannot change it.</p>
-    <button id="load" class="main">Load from the tracker</button>
+    <p id="rn" class="muted">Checking…</p>
+    <button id="load">Load from the tracker</button>
+    <p class="muted">Needed once, and again when the Test Volunteers tab changes. Google asks to let this page view your Google Sheets; it cannot change them.</p>
     <div id="s2" class="st" role="status"></div>
-    <div id="box" hidden>
-      <input id="q" type="search" placeholder="Search a name or ID" aria-label="Search a name or ID" autocomplete="off">
-      <p class="muted" id="n"></p>
-      <ul id="list"></ul>
-    </div>
   </section>
-  <p class="muted">Tester v0.1</p>
+  <section>
+    <h2>3. Open the apps</h2>
+    <div class="row"><a class="btn main" href="scanner/">Phone scanner</a><a class="btn main" href="dashboard/">Map dashboard</a></div>
+    <p class="muted">Use the scanner on phones and the dashboard on the laptop, signed in with the same approved account.</p>
+  </section>
+  <section>
+    <h2>4. Scans arriving now</h2>
+    <p class="muted" id="ln">Waiting for the first scan of today.</p>
+    <ul id="live"></ul>
+  </section>
+  <section>
+    <h2>5. Speed test</h2>
+    <p>Press <b>Answer here</b> on the laptop first, then <b>Start the test</b> on the phone. The phone sends 20 test signals and repeats 5 of them.</p>
+    <div class="row"><button id="echo">Answer here</button><button id="speed" class="main">Start the test</button></div>
+    <div id="s5" class="st" role="status"></div>
+    <div class="wrap"><table id="runs" hidden></table></div>
+  </section>
+  <section>
+    <h2>6. Hours and day check</h2>
+    <div class="row"><label for="d1">From</label><input type="date" id="d1"><label for="d2">to</label><input type="date" id="d2"><button id="hours" class="main">Show hours</button></div>
+    <div id="s6" class="st" role="status"></div>
+    <div class="wrap"><table id="ht" hidden></table></div>
+    <div class="row"><button id="csv" hidden>Save as a spreadsheet file</button><button id="json" hidden>Save a backup file</button></div>
+    <details><summary>Compare with the real tracker’s Duty Matrix</summary>
+      <p class="muted">In the spreadsheet, select the Duty Matrix from Volunteer ID to Hours on Duty, copy it, and paste it here. It stays in this page. Use the same dates as above.</p>
+      <textarea id="paste" aria-label="Pasted Duty Matrix"></textarea><button id="cmp">Compare the hours</button>
+      <div id="s7" class="st" role="status"></div></details>
+  </section>
+  <section>
+    <h2>7. Settings and clean-up</h2>
+    <div class="row"><label for="ic">Main Incident Commander</label><select id="ic"></select><button id="icok">Save</button></div>
+    <p class="muted" id="use"></p>
+    <div class="row"><button id="clr" class="danger">Clear today’s test scans…</button><button id="clrs" class="danger">Clear walk-ins, pins and places…</button></div>
+    <div id="sure" hidden><p id="suret"></p><div class="row"><button id="yes" class="danger">Yes, clear</button><button id="no">Cancel</button></div></div>
+    <div id="s8" class="st" role="status"></div>
+  </section>
+  </div>
+  <p class="muted">Tester v1.1 · <span id="rv"></span></p>
 </main>
 <script type="module">
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js';
-import { getAuth, GoogleAuthProvider, signInWithPopup, reauthenticateWithPopup, signOut, onAuthStateChanged }
-  from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
-import { getFirestore, doc, setDoc, getDocFromServer, serverTimestamp }
-  from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
+import * as B from './lib/bridge.js';
+import { GoogleAuthProvider, reauthenticateWithPopup } from './lib/fb/firebase-auth.js';
+import { collection, doc, setDoc, query, where, orderBy, limit, onSnapshot, getDocs, updateDoc, writeBatch, serverTimestamp } from './lib/fb/firebase-firestore.js';
 
-const VERSION = '0.1';
-const SHEET_ID = '1QSclq0QfjhRLXYPhTBYbsDCWVpjfEHeoUo0-uhZeluE';   // the tracker (private; the ID alone opens nothing)
-const RANGE = "'Test Volunteers'!A1:E";
-const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
-const firebaseConfig = {
-  apiKey: 'AIzaSyDzsuJzsQf_bqkxTfOPgi_LG7xJPq-uX_o',
-  authDomain: 'sinulog-tester.firebaseapp.com',
-  projectId: 'sinulog-tester',
-  storageBucket: 'sinulog-tester.firebasestorage.app',
-  messagingSenderId: '31081845331',
-  appId: '1:31081845331:web:f2afe92abebf2f4f792ca6'
-};
-
+const SHEET_ID = '1QSclq0QfjhRLXYPhTBYbsDCWVpjfEHeoUo0-uhZeluE';   // the OLD tracker (private; the ID alone opens nothing). Read only.
+const RANGE = "'Test Volunteers'!A1:E", SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
 const $ = (id) => document.getElementById(id);
 const say = (id, text, kind) => { $(id).textContent = text; $(id).className = 'st' + (kind ? ' ' + kind : ''); };
-const app = initializeApp(firebaseConfig), auth = getAuth(app), db = getFirestore(app);
-auth.languageCode = 'en';
-let people = [], token = '', turn = 0;
+const el = (t, x, c) => { const n = document.createElement(t); if (c) n.className = c; n.textContent = x; return n; };
+const hhmm = (t) => new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' }).format(new Date(t));
+const table = (id, head, rows) => { const t = $(id), tr = (c, tag) => { const r = document.createElement('tr'); c.forEach((x) => r.append(el(tag, String(x)))); return r; }; t.replaceChildren(tr(head, 'th'), ...rows.map((r) => tr(r, 'td'))); t.hidden = !rows.length; };
+$('rv').textContent = 'rules of tracker back end ' + B.RULES_VERSION;
+$('d1').value = $('d2').value = B.ymd(Date.now());
+/** Runs a button's work once at a time and shows a plain message if it fails. */
+const act = (btn, out, fn) => { $(btn).onclick = async () => { $(btn).disabled = true; try { await fn(); } catch (e) { say(out, B.why(e), 'bad'); } finally { $(btn).disabled = false; showUse(); } }; };
+function showUse() { const u = B.usage(); $('use').textContent = 'Used by this device today: ' + u.r + ' of 50,000 free reads and ' + u.w + ' of 20,000 free writes. All devices share those limits.'; }
 
-/** Plain words for the errors a tester can meet. */
-function why(e) {
-  const c = String(e && e.code || '');
-  if (/popup-closed|cancelled-popup/.test(c)) return 'The Google window was closed before it finished. Try again.';
-  if (/popup-blocked/.test(c)) return 'The browser blocked the Google window. Allow pop-ups for this page, then try again.';
-  if (/user-mismatch/.test(c)) return 'That is a different Google Account. Choose the one you signed in with.';
-  if (/network|unavailable/.test(c)) return 'No connection. Check the internet, then try again.';
-  return 'Something went wrong: ' + (c || (e && e.message) || 'unknown error');
+// ---------- 1. Sign in ----------
+let names = {}, token = '';
+async function opened() {
+  const u = await B.signedIn();
+  $('in').hidden = !!u; $('in').disabled = false; $('out').hidden = !u;
+  if (!u) { $('app').hidden = true; $('who').textContent = 'Use the Google Account that was approved for testing.'; if (!$('s1').classList.contains('bad')) say('s1', ''); return; }
+  $('who').textContent = 'Signed in as ' + u.email; say('s1', 'Checking your access…');
+  try { const s = await B.checkAccess(); say('s1', 'Approved. Firebase saved a test note and read it back in ' + s.toFixed(1) + ' seconds.', 'ok'); $('app').hidden = false; await fill(); }
+  catch (e) { if (e.code === 'permission-denied') { say('s1', u.email + ' is not approved for Tester. Sign in with an approved account.', 'bad'); await B.signOut(); await opened(); } else say('s1', e.message, 'bad'); }
 }
-function clearList() { people = []; token = ''; $('list').textContent = ''; $('q').value = ''; $('box').hidden = true; say('s2', ''); $('load').textContent = 'Load from the tracker'; }
+$('in').onclick = async () => { say('s1', 'Waiting for the Google window…'); try { await B.signIn(); say('s1', ''); await opened(); } catch (e) { say('s1', e.message, 'bad'); } };
+$('out').onclick = async () => { say('s1', ''); await B.signOut(); await opened(); };
+B.onChange(() => { if (!$('app').hidden) fill().catch(() => {}); });
 
-onAuthStateChanged(auth, async (user) => {
-  const mine = ++turn;
-  clearList(); $('sheet').hidden = true;
-  $('in').hidden = !!user; $('in').disabled = false; $('out').hidden = !user;
-  if (!user) {
-    $('who').textContent = 'Use the Google Account that was approved for testing.';
-    if (!$('s1').classList.contains('bad')) say('s1', '');
-    return;
+// ---------- 2 and 4. The list and the live scans ----------
+async function fill() {
+  const d = await B.liveDay(); names = {}; d.roster.forEach((p) => { names[p.id] = p.name; });
+  $('rn').textContent = d.roster.length ? d.roster.length + ' test volunteers are ready.' : 'No test volunteers yet. Press the button below first.';
+  $('load').className = d.roster.length ? '' : 'main';
+  const scans = d.scans.sort((a, b) => new Date(b.srv) - new Date(a.srv));
+  $('ln').textContent = scans.length ? scans.length + ' scan(s) today. Newest first.' : 'Waiting for the first scan of today.';
+  $('live').replaceChildren(...scans.slice(0, 15).map((e) => { const li = document.createElement('li'); li.append(el('b', names[e.vid] || e.vid), el('span', (e.action ? { In: 'Time in', Out: 'Time out', Back: 'Back on duty', 'Undo Out': 'Time out undone', Return: 'Card returned' }[e.action] : 'Scan') + ' at ' + hhmm(e.at) + ' · ' + e.device, 'muted')); return li; }));
+  const ic = $('ic'), cur = d.mainIc;
+  if (ic.options.length !== d.roster.length + 1) ic.replaceChildren(new Option('Nobody chosen', ''), ...d.roster.map((p) => new Option(p.name + ' (' + p.id + ')', p.id)));
+  if (document.activeElement !== ic) ic.value = cur;
+  showUse();
+}
+act('load', 's2', async () => {
+  if (!token) {
+    say('s2', 'Waiting for the Google window…');
+    const p = new GoogleAuthProvider(); p.addScope(SCOPE); p.setCustomParameters({ login_hint: B.auth.currentUser.email });
+    token = GoogleAuthProvider.credentialFromResult(await reauthenticateWithPopup(B.auth.currentUser, p)).accessToken;
   }
-  $('who').textContent = 'Signed in as ' + user.email;
-  say('s1', 'Checking your access…');
-  // The access rule decides: this small note can be saved and read back only by an approved tester.
-  try {
-    const ref = doc(db, 'testerChecks', user.uid), t0 = performance.now();
-    await Promise.race([setDoc(ref, { version: VERSION, at: serverTimestamp() }),
-      new Promise((_, no) => setTimeout(() => no({ code: 'unavailable' }), 20000))]);
-    const back = await getDocFromServer(ref);
-    if (mine !== turn) return;
-    if (!back.exists() || back.data().version !== VERSION) throw new Error('the test note did not come back');
-    say('s1', 'Approved. Firebase saved a test note and read it back in ' + ((performance.now() - t0) / 1000).toFixed(1) + ' seconds.', 'ok');
-    $('sheet').hidden = false;
-  } catch (e) {
-    if (mine !== turn) return;
-    if (e.code === 'permission-denied') {
-      say('s1', user.email + ' is not approved for this test page. Sign in with an approved account.', 'bad');
-      await signOut(auth);
-    } else say('s1', why(e), 'bad');
+  say('s2', 'Reading the Test Volunteers tab…');
+  const res = await fetch('https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID + '/values/' + encodeURIComponent(RANGE), { headers: { Authorization: 'Bearer ' + token } }).catch(() => { throw { code: 'network' }; });
+  if (!res.ok) {
+    token = ''; const m = (((await res.json().catch(() => ({}))).error || {}).message) || '';
+    throw new Error(res.status === 401 ? 'The Google permission has run out. Press the button again.' : /scope/i.test(m) ? 'The Google Sheets permission was not ticked. Press the button again and tick it.'
+      : res.status === 403 ? 'This Google Account cannot open the tracker sheet.' : /parse range/i.test(m) ? 'The Test Volunteers tab is missing from the old tracker.' : 'The sheet could not be read (' + res.status + ').');
   }
+  const rows = (await res.json()).values || [], head = rows[0] || [], at = (r, n) => { const i = head.indexOf(n); return i < 0 ? '' : String(r[i] || '').trim(); };
+  if (head.indexOf('Test ID') < 0 || head.indexOf('Name') < 0) throw new Error('The headers of the Test Volunteers tab have changed.');
+  const list = rows.slice(1).map((r) => ({ id: at(r, 'Test ID').toUpperCase(), name: at(r, 'Name'), cat: at(r, 'Category'), clear: at(r, 'Clearance'), minor: at(r, 'Minor') === 'Yes' })).filter((p) => /^@TEST-\d+$/.test(p.id));
+  if (!list.length) throw new Error('The Test Volunteers tab is empty.');
+  await B.saveRoster(list); say('s2', list.length + ' test volunteers saved for the phones and the dashboard.', 'ok'); await fill();
 });
 
-$('in').onclick = async () => {
-  say('s1', 'Waiting for the Google window…');
-  const p = new GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
-  try { await signInWithPopup(auth, p); } catch (e) { say('s1', why(e), 'bad'); }
+// ---------- 5. Speed test ----------
+const probes = collection(B.db, 'probes'); let stopEcho = null;
+$('echo').onclick = () => {
+  if (stopEcho) { stopEcho(); stopEcho = null; $('echo').textContent = 'Answer here'; say('s5', ''); return; }
+  let n = 0; $('echo').textContent = 'Stop answering'; say('s5', 'Ready. Now start the test on the phone.');
+  stopEcho = onSnapshot(query(probes, where('open', '==', true)), (s) => s.docChanges().forEach((c) => {
+    if (c.type !== 'added') return; n++; B.counted(1, 1);
+    updateDoc(c.doc.ref, { open: false, echo: serverTimestamp() }).catch(() => {}); say('s5', n + ' signal(s) answered.', 'ok');
+  }), (e) => say('s5', B.why(e), 'bad'));
 };
-$('out').onclick = async () => { say('s1', ''); await signOut(auth); };
-
-$('load').onclick = async () => {
-  $('load').disabled = true;
-  const mine = turn;
+act('speed', 's5', async () => {
+  const run = 'P' + Date.now().toString(36), N = 20, t0 = {}, saved = [], round = {}; let seen = 0;
+  const off = onSnapshot(query(probes, where('run', '==', run)), { includeMetadataChanges: false }, (s) => { seen = s.size; s.docChanges().forEach((c) => { const x = c.doc.data(); if (!x.open && x.echo && !round[x.n]) { round[x.n] = performance.now() - t0[x.n]; B.counted(1, 0); } }); });
   try {
-    if (!token) {
-      say('s2', 'Waiting for the Google window…');
-      const p = new GoogleAuthProvider(); p.addScope(SCOPE); p.setCustomParameters({ login_hint: auth.currentUser.email });
-      const r = await reauthenticateWithPopup(auth.currentUser, p);
-      token = GoogleAuthProvider.credentialFromResult(r).accessToken;
+    for (let n = 1; n <= N; n++) {
+      say('s5', 'Sending ' + n + ' of ' + N + '…'); t0[n] = performance.now();
+      const ref = doc(probes, run + '-' + n);
+      await Promise.race([setDoc(ref, { run, n, open: true, at: serverTimestamp() }), new Promise((_, no) => setTimeout(() => no({ code: 'unavailable' }), 15000))]);
+      saved.push(performance.now() - t0[n]); B.counted(0, 1);
+      if (n % 4 === 0) { await setDoc(ref, { run, n }, { merge: true }); B.counted(0, 1); }     // the same signal sent twice
+      await new Promise((ok) => setTimeout(ok, 350));
     }
-    say('s2', 'Reading the Test Volunteers tab…');
-    const t0 = performance.now();
-    const res = await fetch('https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID + '/values/' + encodeURIComponent(RANGE),
-      { headers: { Authorization: 'Bearer ' + token } }).catch(() => { throw { code: 'network' }; });
-    if (mine !== turn) return;
-    if (!res.ok) {
-      token = '';                                    // ask Google again on the next press
-      const er = ((await res.json().catch(() => ({}))).error || {}), m = er.message || '';
-      throw new Error(res.status === 401 ? 'The Google permission has run out. Press the button again.'
-        : /scope/i.test(m) ? 'The Google Sheets permission was not ticked. Press the button again and tick it.'
-        : /disabled|has not been used/i.test(m) ? 'The Google Sheets connection is not ready yet. Wait 5 minutes, then try again.'
-        : res.status === 403 ? 'This Google Account cannot open the tracker sheet.'
-        : /parse range/i.test(m) ? 'The Test Volunteers tab is missing. In the tracker, run TESTING ONLY > TEST: Make test volunteers.'
-        : 'The sheet could not be read (' + res.status + '). ' + m);
-    }
-    const rows = (await res.json()).values || [], head = rows[0] || [];
-    const at = (r, name) => { const i = head.indexOf(name); return i < 0 ? '' : String(r[i] || '').trim(); };
-    if (head.indexOf('Test ID') < 0 || head.indexOf('Name') < 0) throw new Error('The headers of the Test Volunteers tab have changed.');
-    people = rows.slice(1).map(r => ({ id: at(r, 'Test ID').toUpperCase(), name: at(r, 'Name'), cat: at(r, 'Category'), clear: at(r, 'Clearance'), minor: at(r, 'Minor') === 'Yes' }))
-      .filter(p => /^@TEST-\d+$/.test(p.id));        // the Spare IDs listed below them are skipped
-    say('s2', people.length + ' test volunteers read from the sheet in ' + ((performance.now() - t0) / 1000).toFixed(1) + ' seconds.', 'ok');
-    $('load').textContent = 'Read again'; $('box').hidden = false; draw();
-  } catch (e) { if (mine === turn) say('s2', e instanceof Error && !e.code ? e.message : why(e), 'bad'); }
-  finally { $('load').disabled = false; }
+    for (let k = 0; k < 20 && Object.keys(round).length < N; k++) await new Promise((ok) => setTimeout(ok, 250));
+  } finally { off(); }
+  const mid = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] / 1000 : null; }, top = (a) => a.length ? Math.max(...a) / 1000 : null, r = Object.values(round);
+  const out = { run, day: B.ymd(Date.now()), at: new Date().toISOString(), sent: N, repeats: 5, arrived: seen, answered: r.length, saveMid: mid(saved), saveMax: top(saved), oneWayMid: r.length ? mid(r) / 2 : null, oneWayMax: r.length ? top(r) / 2 : null, net: (navigator.connection && navigator.connection.effectiveType) || '' };
+  await setDoc(doc(B.db, 'speedRuns', run), out); B.counted(0, 1);
+  const f = (x) => x === null ? 'not measured' : x.toFixed(2) + ' seconds';
+  say('s5', 'Phone to Firebase: usually ' + f(out.saveMid) + ', slowest ' + f(out.saveMax) + '.\n' + (r.length ? 'Phone to laptop (about): usually ' + f(out.oneWayMid) + ', slowest ' + f(out.oneWayMax) + '.' : 'The laptop did not answer. Press "Answer here" on the laptop and try again.') +
+    '\nMissed: ' + (N - seen) + '. Counted twice: ' + Math.max(0, seen - N) + ' (5 were sent twice on purpose).', seen === N ? 'ok' : 'bad');
+  const b = writeBatch(B.db); for (let n = 1; n <= N; n++) b.delete(doc(probes, run + '-' + n)); await b.commit(); await runs();
+});
+async function runs() {
+  const s = await getDocs(query(collection(B.db, 'speedRuns'), orderBy('at', 'desc'), limit(10))); B.counted(Math.max(1, s.size), 0);
+  const f = (x) => x == null ? 'not measured' : x.toFixed(2) + ' s';
+  table('runs', ['When', 'To Firebase', 'To laptop', 'Slowest', 'Missed', 'Signal'], s.docs.map((d) => d.data()).map((x) => [x.day + ' ' + hhmm(x.at), f(x.saveMid), f(x.oneWayMid), f(x.oneWayMax || x.saveMax), x.sent - x.arrived, x.net || '']));
+}
+
+// ---------- 6. Hours ----------
+let shown = null;
+const save = (name, text, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+act('hours', 's6', async () => {
+  const a = $('d1').value, z = $('d2').value; if (!a || !z || z < a) throw new Error('Choose a first and a last day.');
+  const days = []; for (let t = Date.parse(a + 'T12:00:00+08:00'); B.ymd(t) <= z; t += 86400000) days.push(B.ymd(t));
+  if (days.length > 14) throw new Error('Choose 14 days or fewer.');
+  say('s6', 'Working out the hours…');
+  const all = {}, raw = {}, notes = {}; let n = 0;
+  for (const d of days) { const r = await B.dayReport(d); raw[d] = r.events; n += r.events.filter((e) => e.kind === 'scan').length; Object.values(r.results).forEach((x) => { notes[x] = (notes[x] || 0) + 1; });
+    Object.entries(r.times).forEach(([id, x]) => { const p = all[id] = all[id] || { name: x.name, days: 0, ms: 0, cells: {} }; p.days++; p.ms += x.stints.reduce((m, s) => m + (s.tout ? Math.max(0, new Date(s.tout) - new Date(s.tin)) : 0), 0);
+      const last = x.stints.length - 1; p.cells[d] = x.stints.map((s, i) => hhmm(s.tin) + ' to ' + (i === last && x.auto ? '11:59 PM (auto)' : s.tout ? hhmm(s.tout) : x.card ? 'card not returned' : 'on duty')).join('\n'); }); }
+  const rows = Object.entries(all).sort((x, y) => x[0] < y[0] ? -1 : 1).map(([id, p]) => [id, p.name, ...days.map((d) => p.cells[d] || ''), p.days, Math.round(p.ms / 360000) / 10]);
+  shown = { days, rows, raw, head: ['ID', 'Name', ...days, 'Days', 'Hours'] };
+  table('ht', shown.head, rows); $('csv').hidden = $('json').hidden = !rows.length;
+  say('s6', rows.length ? rows.length + ' people, ' + n + ' scans.\n' + Object.entries(notes).sort().map(([k, v]) => '• ' + k + ': ' + v).join('\n') : 'No scans on these dates.', rows.length ? 'ok' : '');
+});
+$('csv').onclick = () => save('Tester hours ' + shown.days[0] + '.csv', '\ufeff' + [shown.head, ...shown.rows].map((r) => r.map((x) => '"' + String(x).replace(/^[=+@-]/, "'$&").replace(/"/g, '""') + '"').join(',')).join('\r\n'), 'text/csv');
+$('json').onclick = () => save('Tester backup ' + shown.days[0] + '.json', JSON.stringify(shown.raw, null, 1), 'application/json');
+$('cmp').onclick = () => {
+  if (!shown) return say('s7', 'Press Show hours first.', 'bad');
+  const real = {}; $('paste').value.split(/\r?\n/).forEach((l) => { const c = l.split('\t'); const id = String(c[0] || '').replace(/^'/, '').trim().toUpperCase(), h = parseFloat(c[c.length - 1]); if (/^@/.test(id) && !isNaN(h)) real[id] = h; });
+  if (!Object.keys(real).length) return say('s7', 'No hours found. Copy the rows from Volunteer ID to Hours on Duty.', 'bad');
+  const mine = {}; shown.rows.forEach((r) => { mine[r[0]] = r[r.length - 1]; });
+  const ids = [...new Set([...Object.keys(real).filter((k) => real[k]), ...Object.keys(mine)])], off = ids.filter((k) => Math.abs((real[k] || 0) - (mine[k] || 0)) > 0.05);
+  say('s7', off.length ? off.length + ' of ' + ids.length + ' people differ:\n' + off.slice(0, 40).map((k) => '• ' + (names[k] || k) + ': tracker ' + (real[k] || 0) + ', Tester ' + (mine[k] || 0)).join('\n') : 'All ' + ids.length + ' people have the same hours.', off.length ? 'bad' : 'ok');
 };
 
-function draw() {
-  const q = $('q').value.trim().toLowerCase();
-  const show = people.filter(p => (p.name + ' ' + p.id).toLowerCase().includes(q));
-  $('n').textContent = 'Showing ' + show.length + ' of ' + people.length;
-  const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; n.textContent = x; return n; };
-  $('list').replaceChildren(...show.map(p => {
-    const li = document.createElement('li');
-    li.append(el('b', '', p.name), el('div', 'muted', p.id + (p.cat ? ' · ' + p.cat : '')), el('span', 'tag ' + (p.clear === 'Cleared' ? 'ok' : 'no'), p.clear || 'No clearance yet'));
-    if (p.minor) li.append(el('span', 'tag no', 'Minor'));
-    return li;
-  }));
-}
-$('q').oninput = draw;
+// ---------- 7. Settings and clean-up ----------
+act('icok', 's8', async () => { await B.saveMainIc($('ic').value); say('s8', $('ic').value ? 'Saved. They get the role when they time in.' : 'Saved. Nobody is chosen.', 'ok'); });
+let doClear = null;
+const ask = (text, fn) => { $('suret').textContent = text; $('sure').hidden = false; doClear = fn; };
+$('no').onclick = () => { $('sure').hidden = true; };
+$('clr').onclick = () => ask('This removes today’s scans, deployments and statuses from Tester for everyone. It can’t be undone. The real tracker is not touched.', () => B.clearDay(B.ymd(Date.now())));
+$('clrs').onclick = () => ask('This removes made-up walk-ins, Spare ID links, saved pins, added places and added Base roles from Tester. It can’t be undone. The real tracker is not touched.', () => B.clearDay('setup'));
+act('yes', 's8', async () => { const n = await doClear(); $('sure').hidden = true; say('s8', n + ' record(s) removed.', 'ok'); await fill(); });
+
+opened().then(() => { if (!$('app').hidden) runs().catch(() => {}); });
 </script>
 </body>
 </html>
