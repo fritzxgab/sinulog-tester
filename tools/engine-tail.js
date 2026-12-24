@@ -85,8 +85,18 @@ function times(day) {
   Object.keys(t).forEach((id) => { const x = t[id]; if (x.tin && !isSpare_(id)) out[id] = { name: nameOf_(id), tin: x.tin, tout: x.tout, auto: x.auto, hours: Math.round(hoursOn_(x) * 100) / 100, stints: x.stints, card: x.cardOut }; });
   return out;
 }
+/** The whole state as plain values, and back. The volunteers' list is left out: every device has it already. */
+const box = (v) => v instanceof RealDate ? { d: v.getTime() } : v === undefined ? '' : v, unbox = (v) => v !== null && typeof v === 'object' ? new Date(v.d) : v;
+const SKIP = [S.TESTVOL, S.SETTINGS];
+function save() { const t = {}; Object.keys(TABS).forEach((n) => { if (SKIP.indexOf(n) === -1) t[n] = Array.from(TABS[n].g, (r) => (r || []).map(box)); }); return { t, p: Object.assign({}, PROPS), r: Object.fromEntries(Object.entries(results).map(([k, x]) => [k, x.ok ? 1 : x.error])) }; }
+function load(x) {
+  Object.keys(x.t).forEach((n) => { TABS[n] = new Tab(n); TABS[n].g = x.t[n].map((r) => r.map(unbox)); }); Object.assign(PROPS, x.p);
+  results = Object.fromEntries(Object.entries(x.r).map(([k, y]) => [k, y === 1 ? { ok: true, message: 'Already recorded', warnings: [] } : { ok: false, error: y }])); fresh();
+}
 return {
-  reset, apply, results: () => results,
+  reset, apply, save, load,
+  scans: (now) => at(now, () => { const log = scanLog_(), m = log.map, day = todayYmd_(); return log.data.filter((r) => r[m['Scan Time'] - 1] instanceof RealDate && dayOf_(r[m['Scan Time'] - 1], tz_()) === day)
+    .map((r) => ({ vid: String(r[m['Volunteer ID'] - 1]), at: r[m['Scan Time'] - 1], action: r[m['Action'] - 1], device: r[m['Device'] - 1], srv: r[m['Received'] - 1] })); }), results: () => results,
   phone: (now) => at(now, phoneData_), laptop: (now) => at(now, bootstrap_), today: (now) => at(now, () => onDutyData_()),
   times: (now, day) => at(now, () => times(day)),
   scanResults: (now, day) => at(now, () => { const o = {}; const log = scanLog_(), m = log.map, g = {};

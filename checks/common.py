@@ -2,7 +2,7 @@
 import os, json, re
 from playwright.sync_api import sync_playwright
 NM = os.environ.get('FB', '/home/claude/nm') + '/node_modules/firebase/'
-URL = 'http://127.0.0.1:5173/'
+URL = 'http://127.0.0.1:%s/' % os.environ.get('PORT', '5173')
 PEOPLE = [{'id': '@TEST-%d' % (101 + i), 'name': 'Pretend%03d, Ana (TEST)' % i, 'cat': ['Others', 'Registered Nurse', 'Doctor', 'Student Nurse'][i % 4],
            'clear': 'Cleared' if i % 9 else 'Not Cleared', 'minor': i % 17 == 0} for i in range(int(os.environ.get('PEOPLE', '60')))]
 def route(ctx):

@@ -26,10 +26,12 @@ const cellIn = (v, tab) => {
 };
 const filled = (v) => v !== '' && v !== undefined;
 class Tab {
-  constructor(n) { this.n = n; this.g = []; }
+  constructor(n) { this.n = n; this.g = []; this.lr = -1; this.lc = -1; }         // lr, lc: last row and column, remembered until cells are cleared
   getName() { return this.n; }
-  getLastRow() { for (let i = this.g.length - 1; i >= 0; i--) if (this.g[i] && this.g[i].some(filled)) return i + 1; return 0; }
-  getLastColumn() { let m = 0; this.g.forEach((r) => { if (r) for (let j = r.length - 1; j >= m; j--) if (filled(r[j])) { m = j + 1; break; } }); return m; }
+  getLastRow() { return this.lr >= 0 ? this.lr : (this.lr = this.lastRow()); }
+  lastRow() { for (let i = this.g.length - 1; i >= 0; i--) if (this.g[i] && this.g[i].some(filled)) return i + 1; return 0; }
+  getLastColumn() { return this.lc >= 0 ? this.lc : (this.lc = this.lastColumn()); }
+  lastColumn() { let m = 0; this.g.forEach((r) => { if (r) for (let j = r.length - 1; j >= m; j--) if (filled(r[j])) { m = j + 1; break; } }); return m; }
   getMaxRows() { return 1e6; } getMaxColumns() { return 1e4; }
   getDataRange() { return this.getRange(1, 1, globalThis.Math.max(1, this.getLastRow()), globalThis.Math.max(1, this.getLastColumn())); }
   getRange(r, c, nr = 1, nc = 1) {
@@ -37,9 +39,9 @@ class Tab {
     const R = {
       getValues() { const o = []; for (let i = 0; i < nr; i++) { const x = []; for (let j = 0; j < nc; j++) x.push(cell(r - 1 + i, c - 1 + j)); o.push(x); } return o; },
       getValue() { return cell(r - 1, c - 1); },
-      setValues(v) { v.forEach((x, i) => { const row = s.g[r - 1 + i] = s.g[r - 1 + i] || []; x.forEach((y, j) => { while (row.length < c - 1 + j) row.push(''); row[c - 1 + j] = cellIn(y, s.n); }); }); return R; },
+      setValues(v) { v.forEach((x, i) => { const row = s.g[r - 1 + i] = s.g[r - 1 + i] || []; x.forEach((y, j) => { while (row.length < c - 1 + j) row.push(''); row[c - 1 + j] = cellIn(y, s.n); }); }); v.forEach((x, i) => { if (s.g[r - 1 + i].some(filled)) { if (s.lr >= 0) s.lr = globalThis.Math.max(s.lr, r + i); } else s.lr = -1; }); if (s.lc >= 0 && c - 1 + nc > s.lc) s.lc = -1; return R; },
       setValue(v) { return R.setValues([[v]]); },
-      clearContent() { for (let i = 0; i < nr; i++) if (s.g[r - 1 + i]) for (let j = 0; j < nc; j++) if (s.g[r - 1 + i].length > c - 1 + j) s.g[r - 1 + i][c - 1 + j] = ''; return R; },
+      clearContent() { s.lr = s.lc = -1; for (let i = 0; i < nr; i++) if (s.g[r - 1 + i]) for (let j = 0; j < nc; j++) if (s.g[r - 1 + i].length > c - 1 + j) s.g[r - 1 + i][c - 1 + j] = ''; return R; },
       setNumberFormat() { return R; }, insertCheckboxes() { return R; }
     };
     return R;

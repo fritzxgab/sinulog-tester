@@ -47,8 +47,8 @@ with sync_playwright() as p:
     d.wait_for_function("(data.people||[]).length===39", timeout=15000)
     ok('After signal: all 39 people in, 4 or more scanned on both phones counted once', d.evaluate("data.people.filter(p=>p.state!=='Timed Out').length") == 39)
     # sending the same scans again
-    again = f1.evaluate("""async () => { const B = await import('/lib/bridge.js'); const L = await B.liveDay(); const s = L.events.filter(e=>e.kind==='scan').slice(0,10).map(e=>({scanId:e.id,time:e.at,id:e.vid,action:e.action,device:e.device}));
-      await B.handle('upload',{device:'again',scans:s}); const M = await B.liveDay(); return [L.events.length, M.events.length]; }""")
+    again = f1.evaluate("""async () => { const B = await import('/lib/bridge.js'); const day = B.ymd(Date.now()), L = await B.dayReport(day); const s = L.events.filter(e=>e.kind==='scan').slice(0,10).map(e=>({scanId:e.id,time:e.at,id:e.vid,action:e.action,device:e.device}));
+      await B.handle('upload',{device:'again',scans:s}); const M = await B.dayReport(day); return [L.events.length, M.events.length]; }""")
     ok('The same scans sent twice add nothing', again[0] == again[1], again)
     # F3: dashboard actions
     def push(a, data, label='test'):
