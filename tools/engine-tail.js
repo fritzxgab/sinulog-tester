@@ -1,0 +1,99 @@
+
+// ================= Tester's own part: events in, pictures out =================
+let results = {}, roster = [];
+const SPARES = 15;
+const fresh = () => {                                               // every event starts with empty memory, as each run in Google does
+  Object.keys(ROWS_CACHE_).forEach((k) => delete ROWS_CACHE_[k]); Object.keys(DAY_OF_).forEach((k) => delete DAY_OF_[k]);
+  STATE_CACHE_ = null; SETTINGS_CACHE_ = null; TZ_CACHE_ = null; SCANS_CACHE_ = null; LINKS_CACHE_ = null; NAMES_CACHE_ = null;
+  ROSTER_CACHE_ = null; TESTVOL_CACHE_ = null; BATCH_ = null; MIG011_ = false; MIG012_ = false;
+};
+const DAY_ACTIONS = BATCH_KINDS.concat(['sameAsYesterday']);
+const SETUP_ACTIONS = ['saveLayout', 'savePlace', 'removePlace', 'addBaseRole', 'removeBaseRole'];
+
+function reset(people, settings) {
+  roster = people || []; results = {};
+  Object.keys(TABS).forEach((k) => delete TABS[k]); Object.keys(PROPS).forEach((k) => delete PROPS[k]);
+  Object.keys(HEADERS).forEach((n) => { TABS[n] = new Tab(n); TABS[n].g[0] = HEADERS[n].slice(); });
+  TABS[S.STATE] = new Tab(S.STATE);
+  TABS[S.TESTVOL] = new Tab(S.TESTVOL);
+  TABS[S.TESTVOL].g[0] = ['Test ID', 'Name', 'Category', 'Clearance', 'Minor'];
+  roster.forEach((p) => TABS[S.TESTVOL].g.push([p.id, p.name, p.cat, p.clear, p.minor ? 'Yes' : 'No']));
+  Object.entries(Object.assign({ 'Duty Year': '2027', 'Flag Mode': 'WARN', 'Uncleared Mode': 'WARN', 'Time Zone': 'Asia/Manila', 'Usable Spare IDs': '', 'Main Incident Commander': '' }, settings || {}))
+    .forEach((x) => TABS.Settings.g.push(x));
+  STATIONS_SEED.forEach((x) => { const z = TEAM_SIZES[x[0]] || ['', '']; TABS.Stations.g.push(x.concat([z[1], '', '', true, z[0], ''])); });
+  BASE_ROLES_SEED.forEach((r) => TABS['Base Roles'].g.push(r.slice()));
+  for (let i = 1; i <= SPARES; i++) TABS.IDs.g.push(['@TEST-SLV*' + String(i).padStart(3, '0'), 'Spare ID', '', '', SPARE_TYPE, '', '', '', '']);
+  fresh();
+  ['Renamed v0.11', 'Stations v0.12'].forEach((k) => setState_(k, 'yes'));
+}
+
+/** Every date counts as a duty day here, so a test can be held on any day. */
+function dutyDays_() {
+  const t = todayYmd_(), base = Utilities.parseDate(t).getTime();
+  return [-1, 0, 1].map((k) => { const d = new Date(base + k * 86400000); return { ymd: Utilities.formatDate(d, '', 'yyyy-MM-dd'), label: Utilities.formatDate(d, '', 'EEE d MMM'), test: true, title: 'TEST · ' + Utilities.formatDate(d, '', 'EEE d MMM') }; });
+}
+
+/**
+ * Applies one event. ev = { id, kind: 'scan' | 'link' | 'op', day, at, srv (ms), by, device, ...}. An event with an ID already used is ignored.
+ * Events must come in the order the server received them. A refused action changes nothing; its reason is kept in results.
+ */
+function apply(ev) {
+  if (results[ev.id]) return results[ev.id];
+  fresh();
+  CLOCK = ev.srv;
+  if (/^\d{4}-/.test(ev.day || '') && ev.kind === 'op') {           // an action belongs to its own day, even if it reaches the server after midnight
+    const start = Utilities.parseDate(ev.day).getTime(); CLOCK = Math.min(Math.max(CLOCK, start), start + 86399000);
+  }
+  let r;
+  try {
+    if (ev.kind === 'scan') {
+      r = recordScans_([{ scanId: ev.id, time: ev.at, id: ev.vid, officer: ev.by, device: ev.device, source: ev.source || 'Phone', action: scanAction_(ev.action), note: ev.note }]);
+      after(); r = { ok: true, message: 'Recorded' };
+    } else if (ev.kind === 'link') {
+      r = Object.assign({ ok: true }, addLink_(ev.by, { linkId: ev.id, card: ev.card, holder: ev.holder, start: ev.at }, ev.device)); after();
+    } else if (ev.kind === 'walkin') {
+      r = Object.assign({ ok: true }, addWalkin_(ev.by, { id: ev.pid, fields: ev.fields, consent: ev.consent, at: ev.at }, ev.device));
+    } else if (ev.kind === 'update') {
+      r = Object.assign({ ok: true }, updateWalkin_(ev.by, { id: ev.pid, changeId: ev.id, fields: ev.fields, consent: ev.consent }, ev.device));
+    } else {
+      const d = Object.assign({}, ev.data, { opId: ev.id });
+      if (SETUP_ACTIONS.indexOf(ev.action) === -1 && DAY_ACTIONS.indexOf(ev.action) === -1) throw new Error('Unknown request: ' + ev.action);
+      if (ev.action === 'sameAsYesterday' && ev.prev) {              // the earlier day's statuses travel with the event
+        const sh = TABS[S.STATUS], m = headerMap_(sh);
+        ev.prev.codes.forEach((c) => { const row = new Array(sh.getLastColumn()).fill(''); row[m['Date'] - 1] = ev.prev.day; row[m['Code'] - 1] = c; row[m['Status'] - 1] = STATUS.ACTIVE; appendRows_(sh, [row]); });
+      }
+      const st = dayState_();
+      BATCH_ = { st: st, at: ev.at };
+      try { r = Object.assign({ ok: true }, ACTIONS[ev.action](st, ev.by, d, ev.device)); } finally { BATCH_ = null; }
+      after();
+    }
+  } catch (e) { r = { ok: false, error: e.message }; }
+  results[ev.id] = r;
+  return r;
+}
+/** What the tracker also does each time On Duty Now is rebuilt. */
+function after() {
+  fresh();
+  if (mainIc_()) fillMainIc_(dayState_());
+  const runs = TABS[S.RUNS];
+  if (runs.getLastRow() > 1 && rows_(runs).some((r) => r['Run ID'] && !r['Back At'])) { fresh(); closeEmptyRuns_(dayState_()); }
+}
+const at = (now, fn) => { fresh(); CLOCK = now; const v = JSON.parse(JSON.stringify(fn())); fresh(); return v; };
+/** Hours per volunteer on one day: { id: { tin, tout, auto, hours, stints, card } }. */
+function times(day) {
+  const t = timesForDay_(day, tz_()), out = {};
+  Object.keys(t).forEach((id) => { const x = t[id]; if (x.tin) out[id] = { name: nameOf_(id), tin: x.tin, tout: x.tout, auto: x.auto, hours: Math.round(hoursOn_(x) * 100) / 100, stints: x.stints, card: x.cardOut }; });
+  return out;
+}
+return {
+  reset, apply, results: () => results,
+  phone: (now) => at(now, phoneData_), laptop: (now) => at(now, bootstrap_), today: (now) => at(now, () => onDutyData_()),
+  times: (now, day) => at(now, () => times(day)),
+  scanResults: (now, day) => at(now, () => { const o = {}; const log = scanLog_(), m = log.map, g = {};
+    log.data.forEach((r, i) => { const t = r[m['Scan Time'] - 1]; if (dayOf_(t, tz_()) !== day) return; const c = String(r[m['Volunteer ID'] - 1]), v = holderOf_(c, t);
+      (g[v] = g[v] || []).push({ i: String(r[0]), t: t, card: isSpare_(c) ? c : '', action: String(r[m['Action'] - 1] || '') }); });
+    Object.keys(g).forEach((v) => Object.assign(o, timeLine_(g[v], day, tz_(), new Date()).res)); return o; }),
+  statuses: (now, day) => at(now, () => statusToday_(day))
+};
+}
+export const RULES_VERSION = '__RULES__';

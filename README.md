@@ -1,9 +1,12 @@
 # Sinulog Tester
 
-A small trial of Firebase beside the Sinulog Tour of Duty Tracker of Surf Life Saving Cebu. For test runs only; it is not used for the deployment.
+A trial of Firebase beside the Sinulog Tour of Duty Tracker of Surf Life Saving Cebu. For test runs only; it is not used for the deployment.
 
-- Page: https://fritzxgab.github.io/sinulog-tester/
-- `index.html` is the whole page. Its version and changes are listed at the top of the file.
+- Start page: https://fritzxgab.github.io/sinulog-tester/
+- Phone scanner: `scanner/` · Map dashboard: `dashboard/` · Shared parts: `lib/` · Checks: `checks/`
+- `lib/rules.js`, `lib/fb/`, `scanner/` and `dashboard/` are made by `tools/build.js` from a copy of the tracker's code. Change the build, not those files, and raise `PAGE` in it each time.
 - Who can get in is set in the Firebase console, project Sinulog Tester: Firestore Database > Rules.
-- The tracker spreadsheet is only read, never written to.
+- The old tracker's Test Volunteers tab is only read. No spreadsheet is ever written to.
 - Never add passwords, service account keys, names or other personal details to this repository. It is public.
+
+To go back to the first version: restore commit 6b008aa.
