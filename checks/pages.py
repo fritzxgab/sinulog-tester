@@ -74,6 +74,13 @@ with sync_playwright() as p:
       queue.links.push({linkId:'LX1',card:'@TEST-SLV*001',holder:'@2027-WAAAA-001',start:new Date().toISOString()}); queue.scans.push({scanId:'WS1',time:new Date().toISOString(),id:'@TEST-SLV*001',holder:'@2027-WAAAA-001',device:'Base',action:'In'}); saveQueue(); sendNow(); }""")
     settled("data.people.some(p=>p.id==='@2027-WAAAA-001')", 'Walk-in signed up, given a Spare ID and timed in')
     ok('Walk-in health details and birthday were not saved', not d.evaluate("async()=>{const B=await import('/lib/bridge.js');const F=await import('/lib/fb/firebase-firestore.js');const s=await F.getDocs(F.collection(B.db,'events'));return JSON.stringify(s.docs.map(x=>x.data())).match(/SHOULD NOT|2000-01-01/)}"))
+    # the laptop with no internet
+    dc.set_offline(True); push('status', {'code': 'S5', 'status': 'Active'}); push('deploy', {'ids': ['@TEST-112', '@TEST-113', '@TEST-114'], 'roles': ['Team Leader', 'Assistant Team Leader', 'Member'], 'to': 'S5'}); d.wait_for_timeout(1500)
+    ok('Laptop with no internet: actions are kept', d.evaluate('queue.ops.length') == 2)
+    d.reload(); d.wait_for_function("typeof queue==='object' && data && data.board", timeout=15000); d.wait_for_timeout(1000)
+    ok('Laptop reopened with no internet: page and map open, actions still there', d.evaluate('queue.ops.length') == 2 and d.evaluate("document.querySelectorAll('#map svg').length") > 0)
+    f2.evaluate("(record('@TEST-141','@TEST-141',Date.now(),'In'), soonSync())"); f2.wait_for_function("pending()===0", timeout=20000)
+    dc.set_offline(False); t = time.time(); settled("!queue.ops.length && data.board.find(b=>b.code==='S5').deployed===3 && data.people.some(p=>p.id==='@TEST-141')", 'Laptop back online: its actions are sent and the phone scans made meanwhile appear')
     # two laptops at the same moment
     r = d.evaluate("""async () => { const B = await import('/lib/bridge.js'); const one = (id,o)=>B.handle('batch',{device:'x',ops:[{opId:o,action:'assignBase',data:{role:'LOG',id,lead:true},at:new Date().toISOString()}]});
       const a = await Promise.all([one('@TEST-110','RACE1'), one('@TEST-111','RACE2')]); return a.map(x=>x.results[0].ok); }""")
@@ -83,7 +90,7 @@ with sync_playwright() as p:
     h2c, h2 = device(b, viewport={'width': 390, 'height': 800}); h2.goto(URL); h2.wait_for_selector('#in:not([disabled])'); h2.click('#in'); h2.wait_for_selector('#app:not([hidden])', timeout=20000)
     hub.click('#echo'); hub.wait_for_timeout(500); h2.click('#speed'); h2.wait_for_function("/Missed/.test(document.getElementById('s5').textContent)", timeout=60000)
     ok('Speed test runs between two devices', 'Missed: 0. Counted twice: 0' in h2.inner_text('#s5'), h2.inner_text('#s5').replace('\n', ' | '))
-    hub.click('#hours'); hub.wait_for_selector('#ht tr:nth-child(5)', timeout=15000); ok('Hours table', '40 people' in hub.inner_text('#s6'), hub.inner_text('#s6').replace('\n', ' | '))
+    hub.click('#hours'); hub.wait_for_selector('#ht tr:nth-child(5)', timeout=15000); ok('Hours table', '41 people' in hub.inner_text('#s6'), hub.inner_text('#s6').replace('\n', ' | '))
     hub.screenshot(path=SHOT + '/hub.png', full_page=True); h2.screenshot(path=SHOT + '/hubphone.png')
     # TV view
     tv = dc.new_page(); tv.errs = []; tv.on('pageerror', lambda e: tv.errs.append(str(e))); tv.goto(URL + 'dashboard/?tv'); tv.wait_for_timeout(1500); tv.screenshot(path=SHOT + '/tv.png')
