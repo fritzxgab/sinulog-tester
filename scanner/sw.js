@@ -1,6 +1,6 @@
 /* Offline file of the Tester scan. Raise VERSION with every change (tools/build.js does it). */
-const PREFIX = 'tester-scan-', VERSION = PREFIX + '1.1';     // never "scanner-" or "dashboard-": those belong to the other pages on this address
-const FILES = ["./","index.html","jsQR.js","manifest.webmanifest","icon-192.png","icon-512.png","logo.png","../lib/bridge.js","../lib/rules.js","../lib/fb/firebase-app.js","../lib/fb/firebase-auth.js","../lib/fb/firebase-firestore.js"];
+const PREFIX = 'tester-scan-', VERSION = PREFIX + '1.2';     // never "scanner-" or "dashboard-": those belong to the other pages on this address
+const FILES = ["./","index.html","jsQR.js","manifest.webmanifest","icon-192.png","icon-512.png","logo.png","../lib/bridge.js","../lib/rules.js","../lib/stats.js","../lib/fb/firebase-app.js","../lib/fb/firebase-auth.js","../lib/fb/firebase-firestore.js"];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('message', (e) => { if (e.data === 'skip') self.skipWaiting(); });

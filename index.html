@@ -15,6 +15,7 @@
   The list is saved in Firebase (roster/test) so phones can use it. No spreadsheet is ever written to.
   Never put a password, a service account key or anyone's name in this file.
 
+  v1.2 25 Dec 2026  How the app is doing: speed, freezes, lost connections, problems and free-limit use on every device (lib/stats.js).
   v1.1 25 Dec 2026  After the stress test: phones share one saved picture of the day instead of each reading everything (lib/bridge.js).
   v1.0 25 Dec 2026  Scanner, map dashboard, live list, speed test, day check with hours, comparison and backup file (Tester F2b to F5).
   v0.1 22 Dec 2026  First version (Tester F2a): Google sign-in, Firebase check, read-only list of test volunteers.
@@ -89,7 +90,16 @@
       <div id="s7" class="st" role="status"></div></details>
   </section>
   <section>
-    <h2>7. Settings and clean-up</h2>
+    <h2>7. How the app is doing</h2>
+    <p>Speed and problems on every device. Only times and counts are kept, never names.</p>
+    <div class="row"><label for="d3">Day</label><input type="date" id="d3"><button id="perf" class="main">Collect and show</button><button id="pfile" hidden>Save the report for Claude</button></div>
+    <div id="s9" class="st" role="status"></div>
+    <div class="wrap"><table id="pt" hidden></table></div>
+    <div class="wrap"><table id="pd" hidden></table></div>
+    <details><summary>What each line means</summary><ul id="pw"></ul></details>
+  </section>
+  <section>
+    <h2>8. Settings and clean-up</h2>
     <div class="row"><label for="ic">Main Incident Commander</label><select id="ic"></select><button id="icok">Save</button></div>
     <p class="muted" id="use"></p>
     <div class="row"><button id="clr" class="danger">Clear today’s test scans…</button><button id="clrs" class="danger">Clear walk-ins, pins and places…</button></div>
@@ -97,10 +107,11 @@
     <div id="s8" class="st" role="status"></div>
   </section>
   </div>
-  <p class="muted">Tester v1.1 · <span id="rv"></span></p>
+  <p class="muted">Tester v1.2 · <span id="rv"></span></p>
 </main>
 <script type="module">
 import * as B from './lib/bridge.js';
+import { summary, together, TASKS, COUNTS } from './lib/stats.js';
 import { GoogleAuthProvider, reauthenticateWithPopup } from './lib/fb/firebase-auth.js';
 import { collection, doc, setDoc, query, where, orderBy, limit, onSnapshot, getDocs, updateDoc, writeBatch, serverTimestamp } from './lib/fb/firebase-firestore.js';
 
@@ -112,7 +123,7 @@ const el = (t, x, c) => { const n = document.createElement(t); if (c) n.classNam
 const hhmm = (t) => new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit' }).format(new Date(t));
 const table = (id, head, rows) => { const t = $(id), tr = (c, tag) => { const r = document.createElement('tr'); c.forEach((x) => r.append(el(tag, String(x)))); return r; }; t.replaceChildren(tr(head, 'th'), ...rows.map((r) => tr(r, 'td'))); t.hidden = !rows.length; };
 $('rv').textContent = 'rules of tracker back end ' + B.RULES_VERSION;
-$('d1').value = $('d2').value = B.ymd(Date.now());
+$('d1').value = $('d2').value = $('d3').value = B.ymd(Date.now());
 /** Runs a button's work once at a time and shows a plain message if it fails. */
 const act = (btn, out, fn) => { $(btn).onclick = async () => { $(btn).disabled = true; try { await fn(); } catch (e) { say(out, B.why(e), 'bad'); } finally { $(btn).disabled = false; showUse(); } }; };
 function showUse() { const u = B.usage(); $('use').textContent = 'Used by this device today: ' + u.r + ' of 50,000 free reads and ' + u.w + ' of 20,000 free writes. All devices share those limits.'; }
@@ -230,7 +241,29 @@ $('cmp').onclick = () => {
   say('s7', off.length ? off.length + ' of ' + ids.length + ' people differ:\n' + off.slice(0, 40).map((k) => '• ' + (names[k] || k) + ': tracker ' + (real[k] || 0) + ', Tester ' + (mine[k] || 0)).join('\n') : 'All ' + ids.length + ' people have the same hours.', off.length ? 'bad' : 'ok');
 };
 
-// ---------- 7. Settings and clean-up ----------
+// ---------- 7. How the app is doing ----------
+const ms = (x) => x < 1 ? 'under 1 ms' : x < 1000 ? Math.round(x) + ' ms' : x < 60000 ? (x / 1000).toFixed(1) + ' s' : x < 3600000 ? (x / 60000).toFixed(1) + ' min' : (x / 3600000).toFixed(1) + ' h';
+let report = null;
+$('pw').replaceChildren(...Object.values(TASKS).map((t) => { const li = document.createElement('li'); li.append(el('b', t.name), el('span', t.tells + (t.good ? ' Target: 95 of 100 within ' + ms(t.good) + '.' : ''), 'muted')); return li; }));
+act('perf', 's9', async () => {
+  const day = $('d3').value || B.ymd(Date.now());
+  if (day === B.ymd(Date.now())) { say('s9', 'Asking every open device for its numbers…'); await B.askStats(); await new Promise((ok) => setTimeout(ok, 5000)); }
+  const list = await B.readStats(day), all = together(list), rows = summary(all), c = all.c;
+  report = { day, made: new Date().toISOString(), devices: list, summary: rows };
+  $('pfile').hidden = !list.length; if (!list.length) { table('pt', [], []); table('pd', [], []); return say('s9', 'No numbers for this day yet.'); }
+  table('pt', ['Task', 'Times', 'Usual', '95 of 100 within', 'Slowest', 'Result'], rows.map((r) => [r.name, r.n, ms(r.usual), ms(r.most), ms(r.max), r.verdict]));
+  table('pd', ['Device', 'App', 'Scans', 'Update work', 'Froze', 'Internet lost', 'Problems', 'Reads', 'Writes', 'Last report'], list.sort((a, b) => a.page < b.page ? -1 : 1).map((d) => { const u = summary(d).find((x) => x.key === 'update'), k = d.c || {};
+    return [d.kind + ' (' + d.device + ')', d.page + ' ' + d.version, k.scans || 0, u ? ms(u.usual) : '', d.t.freeze ? d.t.freeze.n : 0, (k.lost || 0) + (k.lostMs ? ' (' + ms(k.lostMs) + ')' : ''), Object.values(d.e || {}).reduce((a, b) => a + b, 0), k.reads || 0, k.writes || 0, d.at ? hhmm(d.at) : '']; }));
+  const slow = rows.filter((r) => /Slow|Look/.test(r.verdict)), watch = rows.filter((r) => r.verdict === 'Watch'), bad = Object.entries(all.e);
+  say('s9', list.length + ' device report(s). ' + (slow.length ? 'Needs work: ' + slow.length + '.' : watch.length ? 'Keep an eye on: ' + watch.length + '.' : 'Nothing slow found.') +
+    [...slow, ...watch].map((r) => '\n• ' + r.name + ': ' + r.verdict).join('') +
+    '\n• Free limit used: ' + Math.round((c.reads || 0) / 500) + '% of reads, ' + Math.round((c.writes || 0) / 200) + '% of writes' +
+    '\n• Scans sent: ' + (c.scans || 0) + ', sent again and counted once: ' + (c.again || 0) + '\n• Actions refused by the rules: ' + (c.refused || 0) + '\n• Started from the shared picture: ' + (c.quick || 0) + ', read the whole day: ' + (c.full || 0) +
+    (bad.length ? '\nProblems:' + bad.sort((a, b) => b[1] - a[1]).map(([k, n]) => '\n• ' + k + ' (' + n + ')').join('') : '\n• No problems recorded'), slow.length || bad.length ? 'bad' : 'ok');
+});
+$('pfile').onclick = () => save('Tester performance ' + report.day + '.json', JSON.stringify(Object.assign({ meaning: { tasks: TASKS, counts: COUNTS } }, report), null, 1), 'application/json');
+
+// ---------- 8. Settings and clean-up ----------
 act('icok', 's8', async () => { await B.saveMainIc($('ic').value); say('s8', $('ic').value ? 'Saved. They get the role when they time in.' : 'Saved. Nobody is chosen.', 'ok'); });
 let doClear = null;
 const ask = (text, fn) => { $('suret').textContent = text; $('sure').hidden = false; doClear = fn; };

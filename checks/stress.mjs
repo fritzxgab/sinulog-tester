@@ -6,7 +6,7 @@ const X = +process.argv[2] || 1, LABEL = process.argv[3] || '', root = path.join
 const VOL = 200 * X, PHONES = 10 * X, LAPS = X === 1 ? 1 : 2, OPS = 150 * X, REOPEN = 8;
 let seed = 11 + X; sim.rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; const rnd = sim.rnd, between = (a, b) => a + rnd() * (b - a), pick = (a) => a[Math.floor(rnd() * a.length)];
 // every device gets its own copy of lib/bridge.js, joined to the pretend Firebase
-const T = fs.mkdtempSync(path.join(os.tmpdir(), 'tester-')); fs.writeFileSync(T + '/package.json', '{"type":"module"}'); fs.copyFileSync(root + '/lib/rules.js', T + '/rules.js');
+const T = fs.mkdtempSync(path.join(os.tmpdir(), 'tester-')); fs.writeFileSync(T + '/package.json', '{"type":"module"}'); fs.copyFileSync(root + '/lib/rules.js', T + '/rules.js'); fs.copyFileSync(root + '/lib/stats.js', T + '/stats.js');
 fs.writeFileSync(T + '/stub.js', "export const g = globalThis.FAKE;\n");
 const names = ['initializeFirestore', 'memoryLocalCache', 'connectFirestoreEmulator', 'collection', 'doc', 'query', 'where', 'orderBy', 'limit', 'onSnapshot', 'getDocs', 'getDocFromServer', 'setDoc', 'writeBatch', 'serverTimestamp', 'runTransaction', 'Timestamp', 'Bytes'];
 globalThis.location = { hostname: 'stress', pathname: '/' }; Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });

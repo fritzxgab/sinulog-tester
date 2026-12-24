@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), acorn = require('acorn');
 const from = process.argv[2], root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(from, f), 'utf8');
 const out = (f, t) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), t); };
-const PAGE = '1.1';                                                  // raise with every change to scanner, dashboard or lib
+const PAGE = '1.2';                                                  // raise with every change to scanner, dashboard or lib
 
 // ---------- 1. The rules: only the functions that are really used, without comments ----------
 const head = fs.readFileSync(__dirname + '/engine-head.js', 'utf8'), tail = fs.readFileSync(__dirname + '/engine-tail.js', 'utf8');
@@ -31,7 +31,7 @@ out('lib/rules.js', '// Made by tools/build.js from the tracker\'s own rules (ba
 // ---------- Firebase's own files, kept here so the pages can start with no signal ----------
 const FB = ['app', 'auth', 'firestore'], fbDir = path.dirname(require.resolve('firebase/package.json'));
 FB.forEach((n) => out('lib/fb/firebase-' + n + '.js', fs.readFileSync(path.join(fbDir, 'firebase-' + n + '.js'), 'utf8').replace(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\/firebase-app\.js/g, './firebase-app.js').replace(/\n?\/\/# sourceMappingURL=.*\s*$/, '\n')));
-const LIB = ['../lib/bridge.js', '../lib/rules.js'].concat(FB.map((n) => '../lib/fb/firebase-' + n + '.js'));
+const LIB = ['../lib/bridge.js', '../lib/rules.js', '../lib/stats.js'].concat(FB.map((n) => '../lib/fb/firebase-' + n + '.js'));
 
 // ---------- 2. The pages ----------
 const swap = (t, a, b, n) => { const c = t.split(a).length - 1; if (c !== (n || 1)) throw new Error('Expected ' + (n || 1) + ' of: ' + a.slice(0, 70) + ' … found ' + c); return t.split(a).join(b); };

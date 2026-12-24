@@ -92,6 +92,13 @@ with sync_playwright() as p:
     ok('Speed test runs between two devices', 'Missed: 0. Counted twice: 0' in h2.inner_text('#s5'), h2.inner_text('#s5').replace('\n', ' | '))
     hub.click('#hours'); hub.wait_for_selector('#ht tr:nth-child(5)', timeout=15000); ok('Hours table', '41 people' in hub.inner_text('#s6'), hub.inner_text('#s6').replace('\n', ' | '))
     hub.screenshot(path=SHOT + '/hub.png', full_page=True); h2.screenshot(path=SHOT + '/hubphone.png')
+    # how the app is doing
+    f1.evaluate("window.dispatchEvent(new ErrorEvent('error',{message:'pretend problem for @TEST-101'}))"); hub.click('#perf'); hub.wait_for_function("/device report/.test(document.getElementById('s9').textContent)", timeout=30000)
+    txt = hub.inner_text('#s9'); print('   ' + txt.replace('\n', ' | ')); print('   ' + hub.inner_text('#pt').replace('\t', ' ; ').replace('\n', '\n   ')); print('   ' + hub.inner_text('#pd').replace('\t', ' ; ').replace('\n', '\n   '))
+    pd = hub.inner_text('#pd'); ok('Numbers from the start pages, two phones and the dashboard', pd.count('Scanner') == 2 and pd.count('Dashboard') == 1 and pd.count('Start page') == 2)
+    ok('Every main task is measured', all(x in hub.inner_text('#pt') for x in ['Page appears', 'Gets the day', 'Sends scans', 'Scan reaches the laptop', 'Dashboard action', 'waited on the phone', 'Work per screen update', 'Works out the hours']))
+    raw = hub.evaluate("async () => { const B = await import('/lib/bridge.js'); return JSON.stringify(await B.readStats(B.ymd(Date.now()))); }"); ok('No names, IDs or emails in the numbers', not re.search(r'Pretend\d|@TEST|@2027|example\.com|Madeup', raw) and '(ID)' in raw, str(len(raw)) + ' characters')
+    hub.screenshot(path=SHOT + '/hub.png', full_page=True)
     # TV view
     tv = dc.new_page(); tv.errs = []; tv.on('pageerror', lambda e: tv.errs.append(str(e))); tv.goto(URL + 'dashboard/?tv'); tv.wait_for_timeout(1500); tv.screenshot(path=SHOT + '/tv.png')
     ok('TV view opens and shows no volunteer names on station pins', tv.is_visible('#app'))
