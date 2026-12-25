@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), acorn = require('acorn');
 const from = process.argv[2], root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(from, f), 'utf8');
 const out = (f, t) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), t); };
-const PAGE = '1.3';                                                  // raise with every change to scanner, dashboard or lib
+const PAGE = '1.4';                                                  // raise with every change to scanner, dashboard or lib
 
 // ---------- 1. The rules: only the functions that are really used, without comments ----------
 const head = fs.readFileSync(__dirname + '/engine-head.js', 'utf8'), tail = fs.readFileSync(__dirname + '/engine-tail.js', 'utf8');
@@ -103,6 +103,7 @@ s = swap(s, 'let syncing = false, syncTimer = 0', 'let moreWaiting = false, sync
 s = swap(s, 'const SYNC_BATCH_MS = 20000;', 'const SYNC_BATCH_MS = 150;');
 s = swap(s, 'TEST COPY: scans here go to the test tracker only.', 'TESTER: practice only. Scans here do not count for duty.');
 if (/script\.google|accounts\.google|CONFIG\.|API_URL|google\.accounts/.test(s)) throw new Error('Scanner still points to the real tracker');
+s = swap(s, 'reg.update();', 'reg.update().catch(() => {});');            // no signal: an iPhone reported this as an error
 s = walkins(s);
 out('scanner/index.html', s);
 out('scanner/manifest.webmanifest', manifest(read('web-pages/manifest.webmanifest'), 'Tester Scanner'));
@@ -130,6 +131,7 @@ d = cut(d, '  const ctl = new AbortController(), timer = setTimeout(() => ctl.ab
 d = cut(d, 'function mgFix(g, i) {', '/** The next person of the group', "function mgFix() { toast('Practice list: these people are made up, so there is nothing to fix in Tester.'); }\n");
 d = d.split("'../logo.png'").join("'../scanner/logo.png'").split('../icon-').join('../scanner/icon-').split('"../logo.png"').join('"../scanner/logo.png"');
 if (/script\.google|accounts\.google|CONFIG\.|API_URL|google\.accounts/.test(d)) throw new Error('Dashboard still points to the real tracker: ' + d.match(/.{40}(script\.google|accounts\.google|CONFIG\.|API_URL|google\.accounts).{40}/)[0]);
+d = swap(d, 'reg.update();', 'reg.update().catch(() => {});');
 d = walkins(d);
 d = swap(d, 'TEST COPY: this dashboard talks to the test tracker only.', 'TESTER: practice only. Nothing here counts for duty.');
 d = swap(d, "const saveQueue = () => { store.set('queue', queue);", "const saveQueue = () => { store.set('queue', queue); if (pendingCount()) soon(queue.scans.length ? 200 : 4000);");
