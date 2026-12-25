@@ -49,8 +49,9 @@ export const make = (dev) => {
     initializeFirestore: () => D, memoryLocalCache: () => ({}), connectFirestoreEmulator() {}, collection: col, doc, query, Timestamp, serverTimestamp: () => NOW,
     where: (f, op, v) => ({ k: 'w', f, op, v }), orderBy: (f, d) => ({ k: 'o', f, d }), limit: (n) => ({ k: 'l', n }),
     onSnapshot(q, a, b) { const cb = typeof a === 'function' ? a : b; const s = { q, ref: q.path, has: new Set(), on: true, dev };
-      let tail = 0; const send = (ch, first) => net(dev, 120, () => { if (!s.on) return; const at = Math.max(sim.now, tail); tail = at; if (s.ref) { bill(dev, 1, 0); out(ch[0] ? ch[0][1] : sim.docs.get(s.ref)); cb(D1(s.ref, ch[0] ? ch[0][1] : sim.docs.get(s.ref))); return; }
-        ch.forEach((c) => out(c[1])); bill(dev, Math.max(first ? 1 : 0, ch.filter((c) => c[2] !== 'removed').length), 0); cb({ size: s.has.size, metadata: { fromCache: false }, docChanges: () => ch.map(([p, d, type]) => ({ type, doc: D1(p, d) })), docs: [] }); });
+      const line = []; const send = (ch, first) => { const x = { ch, first, here: false }; line.push(x); net(dev, 120, () => { x.here = true; while (line.length && line[0].here) { const y = line.shift(); give(y.ch, y.first); } }); };      // news never overtakes older news, as Firestore promises
+      const give = (ch, first) => { if (!s.on) return; if (s.ref) { bill(dev, 1, 0); out(ch[0] ? ch[0][1] : sim.docs.get(s.ref)); cb(D1(s.ref, ch[0] ? ch[0][1] : sim.docs.get(s.ref))); return; }
+        ch.forEach((c) => out(c[1])); bill(dev, Math.max(first ? 1 : 0, ch.filter((c) => c[2] !== 'removed').length), 0); cb({ size: s.has.size, metadata: { fromCache: false }, docChanges: () => ch.map(([p, d, type]) => ({ type, doc: D1(p, d) })), docs: [] }); };
       s.push = (ch) => send(ch, false);
       net(dev, 120, () => { if (!s.on) return; sim.subs.add(s); if (s.ref) send([], true); else { const r = find(q); r.forEach(([p]) => s.has.add(p)); send(r.map(([p, d]) => [p, d, 'added']), true); } });
       return () => { s.on = false; sim.subs.delete(s); }; },
