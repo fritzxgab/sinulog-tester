@@ -20,8 +20,8 @@ export function start(m) {
     const ops = [], add = (action, data, f) => ops.push({ opId: id(), action, data, at: iso(from + span * f) }), team = ['Team Leader', 'Assistant Team Leader', 'Member', 'Member', 'Member'];
     ['S1', 'S2', 'S3', 'S4', 'S5'].forEach((s, i) => { add('status', { code: s, status: 'Active' }, .33); if (i < 4) add('deploy', { ids: free.slice(i * 5, i * 5 + (i === 3 ? 3 : 5)).map((p) => p.id), roles: team.slice(0, i === 3 ? 3 : 5), to: s }, .36 + i * .1); });
     const r = await m.B.handle('batch', { device, ops }), bad = r.results.filter((x) => !x.ok);
-    m.field.save('PRAC-' + tag + '-a', { kind: 'ask', at: iso(now - 900000), by: 'Practice phone', code: 'PRAC', what: 'Drinking water', place: 'S2', note: '2 gallons', status: 'New', steps: {} }, 'base');
-    m.field.save('PRAC-' + tag + '-b', { kind: 'ask', at: iso(now - 2400000), by: 'Practice phone', code: 'PRAC', what: 'More people', place: 'S4', note: '', status: 'On the way', steps: { [now - 1800000]: 'On the way' } }, 'base');
+    m.field.save('PRAC-' + tag + '-a', { kind: 'ask', at: iso(now - 900000), by: 'Practice radio call', code: 'PRAC', what: 'Drinking water', place: 'S2', note: '2 gallons', status: 'New', steps: {} }, 'base');
+    m.field.save('PRAC-' + tag + '-b', { kind: 'ask', at: iso(now - 2400000), by: 'Practice radio call', code: 'PRAC', what: 'More people', place: 'S4', note: '', status: 'On the way', steps: { [now - 1800000]: 'On the way' } }, 'base');
     m.field.save('PRAC-' + tag + '-c', { kind: 'say', at: iso(now - 600000), by: 'Base laptop', text: 'Practice message: please drink water and rest in the shade.', urgent: false });
     say(free.length + ' people are in, 5 stations are active.' + (bad.length ? ' ' + bad.length + ' action(s) were refused: ' + bad[0].error : '') + ' Open the dashboard and press Field.', bad.length ? 'bad' : 'ok');
   });

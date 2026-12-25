@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), acorn = require('acorn');
 const from = process.argv[2], root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(from, f), 'utf8');
 const out = (f, t) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), t); };
-const PAGE = '1.6';                                                  // raise with every change to scanner, dashboard or lib
+const PAGE = '1.7';                                                  // raise with every change to scanner, dashboard or lib
 
 // ---------- 1. The rules: only the functions that are really used, without comments ----------
 const head = fs.readFileSync(__dirname + '/engine-head.js', 'utf8'), tail = fs.readFileSync(__dirname + '/engine-tail.js', 'utf8');

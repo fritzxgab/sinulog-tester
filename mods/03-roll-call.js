@@ -1,35 +1,34 @@
-// Module 03: Roll call. Base asks every station who is there; one phone per station answers.
-// Saved in field/: { kind: 'roll', at, by, ended, stations: { S1: [IDs] }, answers: { S1: { at, by, missing: [IDs] } } }
+// Module 03: Roll call by radio. Base calls each station; the laptop operator marks who is missing. No phone is needed at the station.
+// Saved in field/ for the laptops only: { kind: 'roll', at, by, ended, stations: { S1: [IDs] }, answers: { S1: { at, by, missing: [IDs] } } }
+// The older design, answered on a phone at the station, is kept in archive/phone-at-station/.
 export function start(m) {
   const calls = () => m.field.list('roll'), open = () => calls().find((c) => !c.ended), left = (c) => Object.keys(c.stations || {}).filter((s) => !(c.answers || {})[s]);
-  const nameOf = (id) => { const p = (typeof byId === 'object' && byId[id]) || ((data && data.people) || []).find((x) => x.id === id) || ((data && data.roster) || []).find((x) => x.id === id); return (p && p.name) || id; };
-  const label = (s) => m.esc(s === 'BASE' ? 'Base' : /^S\d+$/.test(s) ? 'Station ' + s.slice(1) : (typeof places === 'function' && places()[s] && places()[s].name) || ({ CA: 'Center Aisle', PM: 'Porta Mayor' }[s]) || s.replace(/^SP(\d)$/, 'Spotter $1'));
-  const missing = (c) => Object.values(c.answers || {}).reduce((n, a) => n + (a.missing || []).length, 0);
-  if (m.page === 'dashboard') {
-    m.part({ title: 'Roll call', badge: () => { const c = open(); return c ? left(c).length + missing(c) : 0; }, draw(box) {
-      const c = open(), old = calls().filter((x) => x.ended);
-      const line = (x) => Object.keys(x.stations).map((s) => { const a = (x.answers || {})[s], n = x.stations[s].length; return `<div class="md-item"><b>${label(s)}</b> <span class="md-mut">${n} ${n === 1 ? 'person' : 'people'}</span> ` + (!a ? `<span class="md-tag a">No answer yet</span>` : !(a.missing || []).length ? `<span class="md-tag g">All here</span> <span class="md-mut">${m.hhmm(a.at)}</span>` : `<span class="md-tag r">${a.missing.length} missing</span> <span class="md-mut">${m.hhmm(a.at)}</span><br>${a.missing.map((i) => m.esc(nameOf(i))).join('<br>')}`) + '</div>'; }).join('');
-      box.innerHTML = '<h3>Roll call</h3>' + (c ? `<p>Started ${m.hhmm(c.at)}. <b>${Object.keys(c.answers || {}).length} of ${Object.keys(c.stations).length}</b> stations answered.</p>${line(c)}<div class="md-row"><button class="dark" data-a="end">End this roll call</button></div>`
-        : '<p>Every station with people gets a question on the phones: who is here?</p><div class="md-row"><button class="dark" data-a="go">Start a roll call</button></div>')
-        + (old.length ? `<details><summary>Earlier today (${old.length})</summary>${old.map((x) => `<p style="margin-top:10px"><b>${m.hhmm(x.at)}</b> to ${m.hhmm(x.ended)}</p>${line(x)}`).join('')}</details>` : '');
-      const g = box.querySelector('[data-a=go]'), e = box.querySelector('[data-a=end]');
-      if (g) g.onclick = () => { const st = {}; ((data && data.people) || []).forEach((p) => { if (p.state === 'Deployed' && p.place && p.place !== 'BASE') (st[p.place] = st[p.place] || []).push(p.id); }); if (!Object.keys(st).length) { toast('Nobody is at a station yet.'); return; } m.field.save(m.field.newId('roll'), { kind: 'roll', at: new Date().toISOString(), by: m.device(), stations: st, answers: {} }); m.now(); };
-      if (e) e.onclick = () => { m.field.save(c.id, { kind: 'roll', ended: new Date().toISOString() }); m.now(); };
-    } });
-    const told = new Set(); m.onStop(m.field.watch(() => { calls().forEach((c) => Object.entries(c.answers || {}).forEach(([s, a]) => { const k = c.id + s; if ((a.missing || []).length && !told.has(k)) { told.add(k); if (Date.now() - Date.parse(a.at) < 600000 && typeof note === 'function') note('md3-' + k, 'Roll call: ' + a.missing.length + ' missing at ' + label(s) + '.'); } })); }));
-    return;
-  }
-  let pick = '';
-  const draw = (box) => {
-    const c = open(); if (!c) { box.innerHTML = '<h3>Roll call</h3><p class="md-mut">No roll call now. Base starts one from the dashboard.</p>'; return; }
-    const l = left(c); if (pick && !l.includes(pick)) pick = '';
-    if (!pick) { box.innerHTML = `<h3>Roll call</h3><p>${l.length ? 'Tap the station where you are.' : 'Every station has answered. Thank you.'}</p><div class="md-row">${l.map((s) => `<button class="ghost" data-s="${s}">${label(s)}</button>`).join('')}</div>`; box.querySelectorAll('[data-s]').forEach((b) => { b.onclick = () => { pick = b.dataset.s; m.now(); }; }); return; }
-    box.innerHTML = `<h3>Roll call: ${label(pick)}</h3><p>Take the tick off anyone who is not here.</p><div data-hold>${c.stations[pick].map((i) => `<label class="md-chk"><input type="checkbox" checked value="${m.esc(i)}">${m.esc(nameOf(i))}</label>`).join('')}</div><div class="md-row"><button data-a="ok">Send</button><button class="ghost" data-a="x">Other station</button></div>`;
-    box.querySelector('[data-a=x]').onclick = () => { pick = ''; m.now(); };
-    box.querySelector('[data-a=ok]').onclick = () => { const gone = [...box.querySelectorAll('input')].filter((x) => !x.checked).map((x) => x.value); m.field.save(c.id, { kind: 'roll', answers: { [pick]: { at: new Date().toISOString(), by: m.device(), missing: gone } } }); toast(navigator.onLine ? 'Sent to Base.' : 'Saved. It is sent when there is signal.'); pick = ''; m.now(); };
+  const nameOf = (id) => { const p = byId[id] || ((data && data.people) || []).find((x) => x.id === id); return (p && p.name) || id; };
+  const label = (s) => m.esc(/^S\d+$/.test(s) ? 'Station ' + s.slice(1) : (places()[s] && places()[s].name) || s);
+  const missing = (c) => Object.values(c.answers || {}).reduce((n, a) => n + (a.missing || []).length, 0), order = (o) => Object.keys(o).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+  const told = new Set(); let pick = '', gone = new Set();                      // the station being called, and who is ticked as missing
+  const answer = (c, s, ids) => { told.add(c.id + s); m.field.save(c.id, { kind: 'roll', answers: { [s]: { at: new Date().toISOString(), by: m.device(), missing: ids } } }, 'base'); pick = ''; gone = new Set(); m.now(); };
+  const line = (c, s, live) => {
+    const a = (c.answers || {})[s], ids = c.stations[s], n = ids.length, head = `<b>${label(s)}</b> <span class="md-mut">${n} ${n === 1 ? 'person' : 'people'}</span> `;
+    if (live && pick === s) return `<div class="md-item">${head}<p>Tick anyone who is missing.</p>${ids.map((i) => `<label class="md-chk"><input type="checkbox" data-gone="${m.esc(i)}"${gone.has(i) ? ' checked' : ''}>${m.esc(nameOf(i))}</label>`).join('')}<div class="md-row"><button class="dark" data-save="${m.esc(s)}">Save who is missing</button><button data-all="${m.esc(s)}">All here</button><button data-back>Cancel</button></div></div>`;
+    if (!a) return `<div class="md-item">${head}<span class="md-tag a">${live ? 'Not called yet' : 'Not called'}</span>${live ? `<div class="md-row"><button data-all="${m.esc(s)}">All here</button><button data-pick="${m.esc(s)}">Show names</button></div>` : ''}</div>`;
+    const l = a.missing || [];
+    return `<div class="md-item">${head}${l.length ? `<span class="md-tag r">${l.length} missing</span>` : '<span class="md-tag g">All here</span>'} <span class="md-mut">${m.hhmm(a.at)}</span>${live ? ` <button data-pick="${m.esc(s)}">Change</button>` : ''}${l.map((i) => '<br>' + m.esc(nameOf(i))).join('')}</div>`;
   };
-  m.part({ title: 'Roll call', badge: () => { const c = open(); return c && left(c).length ? 1 : 0; }, draw });
-  let buzzed = m.get('buzzed', ''), later = '';
-  const check = () => { const c = open(), l = c ? left(c) : []; if (!c || !l.length || later === c.id) { m.unbanner('roll'); return; } m.banner('roll', '<b>Roll call.</b> Who is at your station?', 'Answer', () => { later = c.id; m.unbanner('roll'); m.show(); }); if (buzzed !== c.id) { buzzed = c.id; m.put('buzzed', c.id); feedback('warn'); } };
-  m.onStop(m.field.watch(check)); check();
+  m.part({ title: 'Roll call', badge: () => { const c = open(); return c ? left(c).length + missing(c) : 0; }, draw(box) {
+    const c = open(), old = calls().filter((x) => x.ended); if (!c || !c.stations[pick]) pick = '';
+    box.innerHTML = '<h3>Roll call by radio</h3>' + (c ? `<p>Started ${m.hhmm(c.at)}. <b>${Object.keys(c.answers || {}).length} of ${Object.keys(c.stations).length}</b> stations called. Call each one and ask who is there.</p>${order(c.stations).map((s) => line(c, s, true)).join('')}<div class="md-row" style="margin-top:12px"><button data-a="end">End this roll call</button></div>`
+      : '<p>A headcount of every station. Call each one by radio, then mark who is there.</p><div class="md-row"><button class="dark" data-a="go">Start a roll call</button></div>')
+      + (old.length ? `<details><summary>Earlier today (${old.length})</summary>${old.map((x) => `<p style="margin-top:10px"><b>${m.hhmm(x.at)}</b> to ${m.hhmm(x.ended)}</p>${order(x.stations).map((s) => line(x, s, false)).join('')}`).join('')}</details>` : '');
+    const on = (sel, fn) => box.querySelectorAll(sel).forEach((b) => { b.onclick = () => fn(b); });
+    on('[data-a=go]', () => { const st = {}; ((data && data.people) || []).forEach((p) => { if (p.state === 'Deployed' && p.place && p.place !== 'BASE') (st[p.place] = st[p.place] || []).push(p.id); }); if (!Object.keys(st).length) { toast('Nobody is at a station yet.'); return; } m.field.save(m.field.newId('roll'), { kind: 'roll', at: new Date().toISOString(), by: m.device(), stations: st, answers: {} }, 'base'); m.now(); });
+    on('[data-a=end]', () => { m.field.save(c.id, { kind: 'roll', ended: new Date().toISOString() }, 'base'); pick = ''; m.now(); });
+    on('[data-pick]', (b) => { pick = b.dataset.pick; gone = new Set((((c.answers || {})[pick] || {}).missing) || []); m.now(); });
+    on('[data-back]', () => { pick = ''; m.now(); });
+    on('[data-all]', (b) => answer(c, b.dataset.all, []));
+    on('[data-save]', (b) => { if (!gone.size) { toast('Tick who is missing, or press All here.'); return; } answer(c, b.dataset.save, [...gone]); });
+    box.querySelectorAll('[data-gone]').forEach((x) => { x.onchange = () => { if (x.checked) gone.add(x.dataset.gone); else gone.delete(x.dataset.gone); }; });
+  } });
+  // another laptop marked someone missing
+  m.onStop(m.field.watch(() => calls().forEach((c) => Object.entries(c.answers || {}).forEach(([s, a]) => { const k = c.id + s; if (!(a.missing || []).length || told.has(k)) return; told.add(k); if (Date.now() - Date.parse(a.at) < 600000 && typeof note === 'function') note('md3-' + k, 'Roll call: ' + a.missing.length + ' missing at ' + label(s) + '.'); }))));
 }
