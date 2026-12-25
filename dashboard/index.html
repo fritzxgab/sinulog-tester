@@ -8,7 +8,7 @@
 <link rel="icon" href="../scanner/icon-192.png">
 <title>SLSCI Sinulog ToD Base</title>
 <!--
-  Sinulog Tester dashboard v1.2. A test copy, saved in Firebase (project sinulog-tester). It never reaches the real tracker.
+  Sinulog Tester dashboard v1.3. A test copy, saved in Firebase (project sinulog-tester). It never reaches the real tracker.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -52,6 +52,22 @@
   .main.with-banner { height:calc(100vh - 61px - var(--bh, 0px)); }
   .col { background:#fff; padding:12px 14px; overflow:auto; }
   .left { width:320px; border-right:1px solid var(--line); }
+  /* v0.11: the top of the left column stays; only the list of people scrolls. On a very short window the whole column scrolls. */
+  .left { display:flex; flex-direction:column; padding-bottom:0; }
+  .left > * { flex:none; }
+  .left h3 { margin:9px 0 5px; } .left h3:first-child { margin-top:0; }
+  .left .btns { margin-top:7px; } .left #spare-count { margin-top:5px; }
+  .tio-wrap { position:relative; }
+  #tio-res { position:absolute; top:100%; left:0; right:0; z-index:5; background:#fff; border:1px solid var(--line2); border-radius:8px; max-height:300px; overflow:auto; box-shadow:0 8px 24px rgba(0,0,0,.2); padding:0 8px; }
+  #tio-res:empty { display:none; }
+  .left .cards { grid-template-columns:repeat(4,1fr); gap:5px; margin-top:9px; }
+  .left .card { padding:4px 2px 5px; text-align:center; border-radius:7px; }
+  .left .card b { font-size:16px; line-height:1.2; } .left .card span { display:block; font-size:10.5px; line-height:1.15; color:#526075; }
+  .left .chip { padding:3px 9px; margin:0 3px 5px 0; }
+  .ltabs { display:flex; gap:4px; margin:5px -14px 0; padding:0 14px; border-bottom:2px solid var(--slate); }
+  .ltabs button { flex:1; border-radius:8px 8px 0 0; border-bottom:0; padding:7px 4px; font-weight:600; background:var(--band); color:#526075; white-space:nowrap; }
+  .ltabs button.on { background:var(--slate); color:#fff; border-color:var(--slate); }
+  .left .llist { flex:1 1 0; min-height:180px; overflow:auto; margin:0 -14px; padding:2px 14px 10px; }
   .right { width:390px; border-left:1px solid var(--line); }
   h3 { margin:14px 0 8px; font-size:12px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); }
   h3:first-child { margin-top:0; }
@@ -222,6 +238,28 @@
   .vst.in { background:#d3f0df; color:#14532d; font-weight:600; }
   #vols .tag { font-size:11px; font-weight:600; } #vols .tag.warn, #vols .tag.minor { background:#ffdf9e; }
   #btn-vols.on { background:var(--slate); color:#fff; border-color:var(--slate); }
+  /* Summary (v0.11): slate only, because green, blue and red mean station status */
+  #sum { position:absolute; inset:0; z-index:9; background:#fff; display:flex; flex-direction:column; padding:12px 16px 0; font-size:15px; }
+  #sum .vtop { display:flex; gap:10px; align-items:center; margin-bottom:8px; } #sum .vtop h2 { margin:0; font-size:20px; }
+  #sum .stabs { display:flex; gap:6px; margin-left:10px; } #sum .stabs button.on, #btn-sum.on { background:var(--slate); color:#fff; border-color:var(--slate); }
+  #sum-body { flex:1; overflow:auto; margin:0 -16px; padding:14px 16px 30px; border-top:1px solid var(--line); background:#f8fafc; }
+  #sum-body > * { max-width:1180px; margin-left:auto; margin-right:auto; }
+  .s-status { background:var(--band); border-radius:10px; padding:10px 14px; font-weight:600; margin-bottom:14px; } .s-status.warn { background:var(--amber); color:var(--amberText); }
+  .s-cards { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px; }
+  .s-card { background:#fff; border:1px solid var(--line2); border-left:5px solid var(--slate); border-radius:12px; padding:12px 14px; }
+  .s-card span { display:block; font-weight:600; } .s-card b { font-size:38px; line-height:1.15; color:var(--slate); } .s-card small { font-size:15px; color:#526075; }
+  .s-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start; }
+  .s-box { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 16px; } .s-box h3 { font-size:17px; text-transform:none; letter-spacing:0; color:var(--slate); margin:0; }
+  .s-box p { margin:2px 0 10px; color:#526075; font-size:14px; }
+  .s-row { display:grid; grid-template-columns:minmax(0,1fr) 84px 92px; gap:10px; align-items:center; padding:6px 0; border-top:1px solid var(--line); }
+  .s-row .n { text-align:right; font-variant-numeric:tabular-nums; } .s-row .n b { font-size:17px; } .s-row .n small { color:#526075; }
+  .s-bar { height:9px; border-radius:5px; background:#e2e8f0; overflow:hidden; } .s-bar i { display:block; height:100%; background:var(--slate); border-radius:5px; }
+  #sum details { background:#fff; border:1px solid var(--line); border-radius:10px; margin-bottom:8px; }
+  #sum summary { cursor:pointer; padding:11px 14px; font-weight:600; list-style-position:inside; } #sum summary .cnt { float:right; background:var(--band); border-radius:12px; padding:1px 11px; }
+  #sum .in { padding:0 14px 12px; } #sum .todo { background:var(--band); border-radius:8px; padding:9px 12px; margin:0 0 8px; } #sum .in .btns { margin:0 0 8px; }
+  #sum .in .row { cursor:default; font-size:14px; } #sum .in .row:hover { background:none; } #sum .in .row small { font-size:13px; }
+  #sum h3.sec { font-size:17px; text-transform:none; letter-spacing:0; color:var(--slate); margin-top:20px; margin-bottom:8px; } #sum a.btn { display:inline-block; border:1px solid var(--line2); border-radius:7px; padding:7px 12px; background:#fff; color:var(--slate); text-decoration:none; }
+  @media (max-width:1330px) { header { gap:5px; } header button { padding:6px 7px; } }
   .plist .row { cursor:default; } .plist .row .btns { margin:0; }
   body.tv .tvhide { display:none !important; }
   body:not(.tv) .tvonly { display:none !important; }
@@ -294,6 +332,7 @@
   <span class="pill warn hidden tvhide" id="waiting" style="cursor:pointer" title="Click to send everything waiting now"></span>
   <span class="pill dim tvhide" id="job"></span>
   <button class="tvhide" id="btn-vols" data-tip="Everyone with an ID: filter, sort and search">Volunteers</button>
+  <button class="tvhide hidden" id="btn-sum" data-tip="How many are registered, cleared and trained, and what still needs fixing">Summary</button>
   <button class="tvhide" id="btn-tv">Open TV view</button>
   <button class="tvhide" id="btn-edit" title="Place and move pins on the map">Edit Mode</button>
   <button class="tvhide" id="btn-bell" data-tip="Notifications" aria-label="Notifications" style="position:relative">🔔<span id="bell-n" class="hidden"></span></button>
@@ -331,21 +370,23 @@
     <div id="v-chips"></div>
     <div class="vwrap"><table><thead id="v-head"></thead><tbody id="v-body"></tbody></table></div>
   </div>
+  <div id="sum" class="hidden tvhide">
+    <div class="vtop"><h2>Summary</h2><div class="stabs" id="sum-tabs"></div><span style="flex:1"></span><button id="sum-r">Refresh</button><button id="sum-x">Back to the map</button></div>
+    <div id="sum-body"></div>
+  </div>
   <div class="col left">
     <h3>Time in / out</h3>
-    <input id="tio" placeholder="Scan a card, or type an ID or name" autocomplete="off">
-    <div id="tio-res"></div>
+    <div class="tio-wrap"><input id="tio" placeholder="Scan a card, or type an ID or name" autocomplete="off">
+    <div id="tio-res"></div></div>
     <div id="tio-msg" class="hidden"></div>
     <div class="btns"><button id="btn-walkin">+ Walk-in (Spare ID)</button></div>
     <div id="spare-count" class="note"></div>
-    <h3>Counts</h3>
-    <div class="cards" id="counts"></div>
+    <div class="cards" id="counts" aria-label="Counts"></div>
     <h3>Filter <span class="muted" style="text-transform:none;letter-spacing:0">(list and map)</span></h3>
     <div id="chips"></div>
-    <h3 id="base-title">At Base</h3>
-    <div id="base-list"></div>
-    <h3 id="standby-title">On standby</h3>
-    <div id="standby-list"></div>
+    <div class="ltabs" role="tablist"><button role="tab" id="base-title" data-lt="base">At Base</button><button role="tab" id="standby-title" data-lt="standby">On standby</button></div>
+    <div class="llist" id="base-list" role="tabpanel" aria-labelledby="base-title"></div>
+    <div class="llist hidden" id="standby-list" role="tabpanel" aria-labelledby="standby-title"></div>
   </div>
 
   <div class="mapwrap">
@@ -398,7 +439,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these lines at handover; same values as the scanner) ----------------
-const APP_VERSION = 'Tester 1.2';
+const APP_VERSION = 'Tester 1.3';
 const TEST = true;
 const TV = /[?&]tv\b/.test(location.search);
 const PREFIX = 'tester.dash.';
@@ -958,15 +999,15 @@ function renderCounts() {
   const nonBase = Object.keys(pl).filter(k => pl[k].active && pl[k].type !== 'Base');
   const activeN = nonBase.filter(k => ['Active', 'Occupied'].indexOf(statusOf(k)) !== -1).length;
   const cards = [
-    [L.filter(f).length, 'On duty'],
-    [L.filter(q => q.state === 'Deployed' && !heldBy(q) && f(q)).length, 'Deployed'],
-    [L.filter(q => q.state === 'At Base (Deployable)' && f(q)).length, 'At Base · deployable'],
-    ...(baseRoles().length ? [[L.filter(q => heldBy(q) && f(q)).length, 'At Base · assigned']] : []),
-    [L.filter(q => q.state === 'On Standby' && f(q)).length, 'At Base · on standby'],
-    [L.filter(q => person(q.id).category === 'Doctor').length, 'Doctors on duty'],
-    [activeN + ' / ' + nonBase.length, 'Places active']
+    [L.filter(f).length, 'On duty', 'Everyone timed in now'],
+    [L.filter(q => q.state === 'Deployed' && !heldBy(q) && f(q)).length, 'Deployed', 'At a station or position now'],
+    [L.filter(q => q.state === 'At Base (Deployable)' && f(q)).length, 'Deployable', 'At Base and free to be deployed'],
+    ...(baseRoles().length ? [[L.filter(q => heldBy(q) && f(q)).length, 'Base role', 'At Base with a Base role, such as Logistics or Runner']] : []),
+    [L.filter(q => q.state === 'On Standby' && f(q)).length, 'On standby', 'At Base, waiting in a Standby Team'],
+    [L.filter(q => person(q.id).category === 'Doctor').length, 'Doctors', 'Doctors on duty now'],
+    [activeN + ' / ' + nonBase.length, 'Places active', 'Stations and positions that are Active or Occupied']
   ];
-  $('counts').innerHTML = cards.map(c => `<div class="card"><b>${esc(c[0])}</b><span>${esc(c[1])}</span></div>`).join('');
+  $('counts').innerHTML = cards.map(c => `<div class="card" data-tip="${esc(c[2])}"><b>${esc(c[0])}</b><span>${esc(c[1])}</span></div>`).join('');
   $('chips').innerHTML = FILTERS.map(([k, l]) => {
     const n = k === 'all' ? L.length : L.filter(q => groupOf(person(q.id).category) === k).length;
     return `<span class="chip${ui.filter === k ? ' on' : ''}" data-f="${k}">${l} ${n}</span>`;
@@ -983,7 +1024,12 @@ function renderCounts() {
   const sb = L.filter(q => q.state === 'On Standby' && f(q));
   $('standby-title').textContent = 'On standby (' + sb.length + ')';
   $('standby-list').innerHTML = sb.map(q => row(q, (teams[q.team] || {}).label || '')).join('') || '<div class="muted">No Standby Teams yet.</div>';
-  document.querySelectorAll('.left [data-id]').forEach(r => r.onclick = () => personCard(r.dataset.id));
+  ['base', 'standby'].forEach(k => {                       // v0.11: two tabs; only the open list scrolls
+    const on = (ui.leftTab === 'standby' ? 'standby' : 'base') === k, tab = $(k + '-title');
+    tab.classList.toggle('on', on); tab.setAttribute('aria-selected', on); $(k + '-list').classList.toggle('hidden', !on);
+    tab.onclick = () => { ui.leftTab = k; saveUi(); renderCounts(); dragRows(); };
+  });
+  document.querySelectorAll('.llist [data-id]').forEach(r => r.onclick = () => personCard(r.dataset.id));
 }
 function renderAlerts() {
   const list = [];
@@ -3185,6 +3231,7 @@ function renderVols() {
 function showVols(open) {
   if (open && !data) return;
   if (open && edit) { toast('Finish Edit Mode first (Save and lock, or leave it).'); return; }
+  if (open) showSum(false);
   vols.open = open; renderVols();
   if (open) $('v-q').focus();
 }
@@ -3369,7 +3416,9 @@ const mgDay = (d) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday
 const mgWhen = (t) => new Intl.DateTimeFormat('en-GB', { timeZone: TZ, day: 'numeric', month: 'short' }).format(new Date(t)) + ', ' + hhmm(t);
 const mgYes = (b) => b ? 'Yes' : 'No';
 const mgSetting = (k) => ({ 'Usable Spare IDs': 'Spare IDs: cards in hand', 'Spare IDs': 'Spare IDs: make each time' }[k] || k);
-function mgClose() { mg = null; mgCredential = null; closeSheet(); }
+let mgRun = null;         // v0.11: { g: the Check List group, items, i, saved } while Fix goes through a group one by one
+let mgSaved = false;      // something was saved, so the Summary loads again when Manage closes
+function mgClose() { const again = mgSaved; mg = null; mgCredential = null; mgRun = null; mgSaved = false; closeSheet(); if (again && sum.open) sumLoad(); }
 
 function manageSheet() { toast('Manage is not part of Tester. Test volunteers come from the Tester start page.'); }
 function mgSignIn(text) {
@@ -3382,7 +3431,7 @@ function mgSignIn(text) {
     try {
       const r = await mgCall('manageOpen', {}, { idToken: token });
       if (!mgCredential) return;                                   // cancelled while waiting
-      mgCredential = null; mg = Object.assign({ tab: 'officers' }, r); mgShow();
+      mgCredential = null; mg = Object.assign({ tab: 'officers' }, r); if (mgRun) mgStep(); else mgShow();
     } catch (e) {
       if (!$('mg-err')) return;
       $('mg-err').textContent = e.message; $('mg-err').classList.remove('hidden'); $('mg-g').innerHTML = ''; showSignInButton($('mg-g'));
@@ -3471,7 +3520,8 @@ function mgConfirm(title, changes, notes, okLabel, action, d, back, who) {
     try {
       const r = await mgCall(action, d);
       lockUi(false, btn);
-      mgTake(r);
+      mgTake(r); mgSaved = true;
+      if (r.refresh && mgRun) { mgRun.saved++; mgRun.i++; mgStep(r.message); return; }
       if (r.refresh) { mgRefresh(r.message, who); return; }
       mgShow(r.message, r.warnings);
       if (action === 'manageSpare' || action === 'manageIc' || action === 'manageUndo') refresh(true);      // the Spare IDs left, or Base's card, follow
@@ -3542,6 +3592,7 @@ async function mgRefresh(msg, who) {
     }
   } catch (e) { working = false; if (e.code === 'NOT_MANAGER') { mgClose(); toast(e.message); return; } }
   if (!mg) return;
+  if (mgRun) { mgClose(); toast(msg + ' ' + note); refresh(false); return; }
   mgShow(msg + ' ' + note, w);
   refresh(true);
 }
@@ -3581,6 +3632,7 @@ function mgWaiver(p, typed) {
   const other = () => $('mw-ob').classList.toggle('hidden', !/^Other/.test($('mw-r').value));
   $('mw-r').onchange = other; other();
   $('mw-x').onclick = () => mgWaiver(null);
+  if (mgRun) mgStepBar('mw-x');
   $('mw-ok').onclick = () => {
     const n = { reason: $('mw-r').value, other: /^Other/.test($('mw-r').value) ? $('mw-o').value.replace(/\s+/g, ' ').trim() : '', by: $('mw-b').value };
     if (!n.reason) return mgErr('Choose the reason.');
@@ -3620,6 +3672,7 @@ function mgCorrect(p, f, v, health, typed) {
   openSheet(`<h2>Correct ${esc(f)}</h2><p class="muted" style="margin:0">${esc(p[1])}. Now: ${esc(now === '' ? '(blank)' : date ? mgDay(now) : now)}</p><label${date ? '' : ' for="mc-v"'}>Right value *</label>${input}
     ${health ? '<p class="muted" style="font-size:12px">If there is nothing to list, type None.</p>' : ''}<p class="err hidden" id="mg-err"></p><div class="actions"><button class="dark" id="mc-ok">Next</button><button id="mc-x">Back</button></div>`, true);
   $('mc-x').onclick = () => mgDetails(p, health);
+  if (mgRun) mgStepBar('mc-x', now !== '' && mgRun.g.keep && (() => mgConfirm('Keep it as it is?', [[f, now, now]], ['The Check List will not ask about it again.'], 'Keep it', 'manageCorrect', { key: p[0], field: f, was: now, value: now, keep: true }, () => mgCorrect(p, f, v, health), p[0].toLowerCase())));
   $('mc-ok').onclick = () => {
     let n;
     if (date) {
@@ -3637,6 +3690,41 @@ function mgCorrect(p, f, v, health, typed) {
     if (f === 'Date of Birth') notes.push('This decides whether the person counts as a minor.');
     mgConfirm('Save this correction?', [[f, now, n]], notes, 'Save', 'manageCorrect', { key: p[0], field: f, was: now, value: n }, () => mgCorrect(p, f, v, health, n), p[0].toLowerCase());
   };
+}
+// ---- Fix from the Check List (v0.11): one group, one person after another. The volunteer list is worked out once, at the end.
+function mgFix() { toast('Practice list: these people are made up, so there is nothing to fix in Tester.'); }
+/** The next person of the group: their form opens by itself. msg = what was just saved. */
+async function mgStep(msg) {
+  const run = mgRun;
+  if (run.g.fix === 'waivers') { mgRun = null; mg.tab = 'waivers'; mgShow('', [run.g.todo.replace('Press Fix, w', 'W')]); return; }
+  while (run.i < run.items.length && !mg.people.some(p => p[0].toLowerCase() === run.items[run.i][1])) run.i++;     // no longer on the list
+  if (run.i >= run.items.length) { mgStepEnd(); return; }
+  const p = mg.people.find(q => q[0].toLowerCase() === run.items[run.i][1]);
+  run.msg = msg || '';
+  if (run.g.fix === 'waiver') { mgWaiver(p); return; }
+  openSheet(`<h2>${esc(p[1])}</h2>${msg ? `<p>${esc(msg)}</p>` : ''}<p class="muted">Loading…</p>`, true);
+  let v;
+  try { v = await mgCall('manageLook', { key: p[0], health: false }); }
+  catch (e) { if (mgRun !== run) return; if (e.code === 'MANAGE_SIGN_IN') { mgSignIn('Sign in again to go on.'); return; } if (e.code === 'NOT_MANAGER') { mgClose(); toast(e.message); return; } mgRun = null; mgShow('', [e.lost ? 'No answer from the tracker. Try again.' : e.message]); return; }
+  if (!mg || mgRun !== run) return;
+  mgCorrect(p, run.g.fix, v, false);
+}
+/** On a form: where we are, Skip instead of Back, It is right (when the value may be right already) and Finish. */
+function mgStepBar(backId, keep) {
+  const run = mgRun, x = $(backId), h = document.createElement('p');
+  h.id = 'mg-step'; h.style.cssText = 'background:var(--band);border-radius:8px;padding:8px 10px;margin:0 0 10px;font-size:13px';
+  h.innerHTML = (run.msg ? '<b>' + esc(run.msg) + '</b><br>' : '') + esc(run.g.title) + (run.items.length > 1 ? ' · ' + (run.i + 1) + ' of ' + run.items.length : '');
+  $('sheet').prepend(h);
+  x.textContent = 'Skip'; x.onclick = () => { run.i++; mgStep(); };
+  if (run.items.length < 2) x.classList.add('hidden');
+  const add = (id, label, fn) => { const b = document.createElement('button'); b.id = id; b.textContent = label; b.onclick = fn; x.parentNode.appendChild(b); };
+  if (keep) add('mg-keep', 'Already right', keep);
+  add('mg-end', run.saved ? 'Finish' : 'Close', mgStepEnd);
+}
+function mgStepEnd() {
+  const n = mgRun.saved;
+  if (!n) { const all = mgRun.i >= mgRun.items.length; mgClose(); if (all) toast('That was the last one.'); return; }
+  mgRefresh(n + (n === 1 ? ' change is' : ' changes are') + ' saved.', '');
 }
 // ---- Main Incident Commander (v0.10). The tracker keeps an ID; people here only see and pick names.
 const MG_IC = 'Main Incident Commander';
@@ -3681,15 +3769,90 @@ function mgIcAsk(p, t, typed) {
 }
 /** Closes by itself when the 15 minutes are over, so the shared laptop is not left open. */
 setInterval(() => { if (mg && !working && Date.now() > mg.exp) mgSignIn('Your 15 minutes are over, so Manage closed itself. Sign in again to go on.'); }, 5000);
+
+// ======================= v0.11: Summary (asked for by Fritz, 24 Dec 2026; needs back end v0.23) =======================
+// The spreadsheet's Summary and Check List tabs, so officers don't need to open it. The words come from the tracker (Summary.gs), so the
+// tab, this page and the phones always say the same. The numbers are kept for when there is no internet; the Check List's names are not.
+let sum = { open: false, tab: 'numbers', data: null, busy: false, error: '', groups: {} };
+const sumReady = () => { const v = String((data && data.version) || '0').split('.').map(Number); return v[0] > 0 || (v[1] || 0) >= 23; };
+const SUM_WHERE = [['app', 'You can fix these here'], ['masterlist', 'Fix these in the masterlist'], ['person', 'Ask these people'], ['maintainer', 'For the maintainer'], ['none', 'Nothing to do']];
+function showSum(open) {
+  if (!open && !sum.open) return;
+  if (open && edit) { toast('Finish Edit Mode first (Save and lock, or leave it).'); return; }
+  if (open) { if (vols.open) showVols(false); if (!sum.data) sum.data = store.get('summary', null); }
+  sum.open = open;
+  $('sum').classList.toggle('hidden', !open); $('btn-sum').classList.toggle('on', open);
+  if (open) { renderSum(); sumLoad(); }
+}
+async function sumLoad() {
+  if (sum.busy) return;
+  if (!navigator.onLine || !tokenOk()) { sum.error = navigator.onLine ? 'Sign in again to get the latest numbers.' : 'No internet.'; renderSum(); return; }
+  sum.busy = true; sum.error = ''; renderSum();
+  try {
+    const d = await call('summaryFull', {});
+    sum.data = Object.assign(d, { at: Date.now() });
+    const keep = Object.assign({}, sum.data); delete keep.checks; delete keep.maintainer; store.set('summary', keep);
+  } catch (e) { if (e.code === 'NOT_OFFICER') { sum.busy = false; wipe('removed'); return; } sum.error = e.message + '.'; }
+  sum.busy = false; renderSum();
+}
+function renderSum() {
+  if (!sum.open) return;
+  const d = sum.data, box = $('sum-body'), top = box.scrollTop, n = d && d.checks ? d.checks.reduce((a, g) => a + g.items.length, 0) : 0;
+  $('sum-r').disabled = sum.busy; $('sum-r').textContent = sum.busy ? 'Loading…' : 'Refresh';
+  $('sum-tabs').innerHTML = [['numbers', 'Numbers'], ['checks', 'Check List' + (d && d.checks ? ' (' + n + ')' : '')]].map(([k, l]) => `<button data-t="${k}" class="${sum.tab === k ? 'on' : ''}" aria-pressed="${sum.tab === k}">${l}</button>`).join('');
+  $('sum-tabs').querySelectorAll('button').forEach(b => b.onclick = () => { sum.tab = b.dataset.t; renderSum(); box.scrollTop = 0; });
+  const old = sum.error ? `<div class="s-status warn">${esc(sum.error)}${d && d.at ? ' These numbers are from ' + esc(mgWhen(d.at)) + '.' : ''}</div>` : '';
+  if (!d) { box.innerHTML = old || '<p class="muted">Loading…</p>'; return; }
+  const status = `<div class="s-status${d.status.ok ? '' : ' warn'}">${esc(d.status.text)}</div>`;
+  if (!d.ready) { box.innerHTML = old + status; return; }
+  box.innerHTML = old + (sum.tab === 'numbers' ? status + sumNumbers(d, n) : sumChecks(d, n));
+  box.scrollTop = top;
+  if ($('s-go')) $('s-go').onclick = () => { sum.tab = 'checks'; renderSum(); box.scrollTop = 0; };
+  box.querySelectorAll('details[data-g]').forEach(x => x.ontoggle = () => { sum.groups[x.dataset.g] = x.open; });
+  box.querySelectorAll('[data-fix]').forEach(b => b.onclick = () => { const [g, i] = b.dataset.fix.split('-').map(Number); mgFix(d.checks[g], i); });
+}
+const sumRow = (label, n, total, bar) => `<div class="s-row"><span>${esc(label)}</span>${bar ? `<span class="s-bar"><i style="width:${total ? Math.round(n * 100 / total) : 0}%"></i></span>` : '<span></span>'}<span class="n"><b>${esc(n)}</b>${bar ? ` <small>of ${esc(total)}</small>` : ''}</span></div>`;
+function sumNumbers(d, n) {
+  const card = (t, v, s) => `<div class="s-card"><span>${t}</span><b>${esc(v)}</b> <small>${esc(s)}</small></div>`, of = 'of ' + d.total;
+  const group = (k) => { const g = d.groups.find(x => x.key === k); return g ? `<div class="s-box"><h3>${esc(g.title)}</h3><p>${esc(g.note)}</p>${g.rows.map(r => sumRow(r[0], r[1], d.total, true)).join('')}</div>` : ''; };
+  const col = (x) => `<div style="display:grid;gap:14px">${x}</div>`, m = d.maintainer;
+  return `<div class="s-cards">${card('Registered', d.total, 'people')}${card('Cleared for duty', d.cleared, of)}${card('Trained', d.trained, of)}${card('With a uniform', d.uniformed, of)}</div>
+    ${n ? `<div class="s-status" style="display:flex;align-items:center;gap:12px"><span style="flex:1">${n} ${n === 1 ? 'thing needs' : 'things need'} fixing in the volunteers' details.</span><button class="dark" id="s-go">Open the Check List</button></div>` : ''}
+    <div class="s-grid">${col(group('clearance') + group('categories') + group('membership'))}${col(group('training') + group('uniform') + (d.facts ? `<div class="s-box"><h3>Other Numbers</h3><p></p>${d.facts.map(r => sumRow(r[0], r[1], 0, false)).join('')}</div>` : ''))}</div>
+    ${m ? `<details data-g="maint" style="margin-top:16px"${sum.groups.maint ? ' open' : ''}><summary>For maintainers: is everything working?</summary><div class="in">
+      <p>Last refresh: ${m.refresh ? esc(mgWhen(m.refresh)) : 'not yet'} · Background job: ${m.job ? esc(mgWhen(m.job)) : 'not yet'} · Automatic run time in the last 24 hours: about ${esc(m.minutes)} of 90 minutes</p>
+      ${m.health.map(h => `<div class="row"><span class="nm">${esc(h[0])}</span><small${/^OK/.test(h[1]) ? '' : ' style="background:var(--amber);color:var(--amberText);padding:2px 8px;border-radius:6px;text-align:left"'}>${esc(h[1])}</small></div>`).join('')}
+      <p>Masterlist tabs the tracker does not read:</p><ul>${(m.otherTabs || []).map(x => `<li>${esc(x)}</li>`).join('') || '<li>None</li>'}</ul>
+      <p>Changes found in the masterlist, newest first:</p><ul>${m.history.map(h => `<li>${esc(mgWhen(h[0]))}: ${esc(h[1])}</li>`).join('') || '<li>None yet</li>'}</ul></div></details>` : ''}`;
+}
+function sumChecks(d, n) {
+  if (!d.checks) return '<p>The Check List needs internet.</p>';
+  if (!n) return '<div class="s-status">Nothing needs fixing.</div>';
+  return `<div class="s-status" style="font-weight:400">These volunteers' details look wrong or are missing. Click a line to see who, and what to do. An item goes away by itself, within about an hour after it is fixed.</div>` +
+    SUM_WHERE.map(([w, title]) => {
+      const list = d.checks.map((g, i) => [g, i]).filter(x => x[0].where === w);
+      return !list.length ? '' : `<h3 class="sec">${title} (${list.reduce((a, x) => a + x[0].items.length, 0)})</h3>` + list.map(([g, i]) => `<details data-g="${esc(g.title)}"${sum.groups[g.title] ? ' open' : ''}><summary>${esc(g.title)}<span class="cnt">${g.items.length}</span></summary><div class="in">
+        <p class="todo"><b>What to do:</b> ${esc(g.todo)}</p>
+        <div class="btns">${g.fix && g.fix !== 'waivers' && g.items.length > 1 ? `<button class="dark" data-fix="${i}-0">Fix all ${g.items.length}, one by one</button>` : ''}${w === 'masterlist' && d.masterlist ? `<a class="btn" href="${esc(d.masterlist)}" target="_blank" rel="noopener">Open the masterlist</a>` : ''}</div>
+        ${g.items.map((x, j) => `<div class="row"><span class="nm"><b>${esc(x[0] || 'No name')}</b>${x[2] ? '<br><small>Now: ' + esc(x[2]) + '</small>' : g.private ? '<br><small>' + (g.fix === 'waiver' ? 'The reason is private: see Remarks in the Training Attendance tab' : 'Private: shown after you press Fix') + '</small>' : ''}</span>${g.fix ? `<button data-fix="${i}-${j}">Fix</button>` : ''}</div>`).join('')}</div></details>`).join('');
+    }).join('');
+}
+if (!TV) {
+  $('btn-sum').onclick = () => showSum(!sum.open);
+  $('sum-x').onclick = () => showSum(false);
+  $('sum-r').onclick = () => sumLoad();
+}
+// ======================= end v0.11 =======================
 if (!TV) $('m-manage').onclick = () => { $('menu').classList.add('hidden'); manageSheet(); };
 // ======================= end v0.9 =======================
 
+function dragRows() { setTimeout(() => document.querySelectorAll('.row[data-id]').forEach(e => e.setAttribute('draggable', 'true')), 0); }   // v0.4.3: drag names onto pins
 function render() {
   rebuild();
   renderHeader();
   if (!data) return;
-  if (!TV) { renderCounts(); renderSpareCount(); renderSpareLeft(); renderBell(); renderDayCheck(); renderVols(); }
-  if (!TV) setTimeout(() => document.querySelectorAll('.row[data-id]').forEach(e => e.setAttribute('draggable', 'true')), 0);   // v0.4.3: drag names onto pins
+  if (!TV) { renderCounts(); renderSpareCount(); renderSpareLeft(); renderBell(); renderDayCheck(); renderVols(); $('btn-sum').classList.toggle('hidden', !sumReady()); }
+  if (!TV) dragRows();
   renderAlerts();
   renderPlaces();
   renderCards();
@@ -3787,6 +3950,7 @@ $('btn-tv').onclick = () => {
 function wipe(reason) {
   ['auth', 'session', 'data', 'queue', 'links', 'problems', 'draft', 'notes', 'noteHist'].forEach(store.del);
   notes = { day: '', items: [] }; noteHist = [];
+  store.del('summary'); sum.open = false; sum.data = null; $('sum').classList.add('hidden'); $('sum-body').innerHTML = ''; mgRun = null;
   edit = null; cards = []; vols.open = false; $('v-q').value = ''; $('v-body').innerHTML = '';
   auth = null; session = null; data = null; queue = { views: [] }; fixQueue(); links = []; problems = []; byId = {};
   closeSheet();
@@ -3814,6 +3978,9 @@ function guide() {
     <p><b>Volunteers</b> (top bar): the full list of everyone with an ID. Filter by Timed in, Not timed in, Timed out, Not cleared, Minor, Walk-ins,
     Doctors or Spare IDs, click a heading to sort, or type to search. Green rows are timed in, grey rows are not on duty, and an amber tag needs attention.
     Click a person to open their card. <b>Back to the map</b> or Esc closes the list.</p>
+    <p><b>Summary</b> (top bar): how many people are registered, cleared, trained and have a uniform. Its <b>Check List</b> shows what is wrong or missing in the volunteers' details,
+    in groups. Click a line to see who, and what to do. <b>Fix</b> opens the right form (it needs <b>Can Manage</b>); the others say where to fix them.</p>
+    <p><b>Left column</b>: the Time in / out box, the counts and the filters always stay in view. Press <b>At Base</b> or <b>On standby</b> to choose the list below them.</p>
     <p><b>Map</b>: drag to move, scroll or pinch to zoom. <b>Recenter</b> brings back the Basilica view. Pin colours: green Active, blue Occupied,
     red Inactive; purple pins are positions (their ring shows the status); the black pin is Base. The white badge is the head count for the
     filter you picked; the teal cross means a doctor is there; a dashed outline means Active with no one yet; ▲ on top, ▼ under or inside.</p>
@@ -3913,7 +4080,7 @@ document.addEventListener('keydown', (e) => {
   if (TV || e.key !== '@' || !$('modal').classList.contains('hidden')) return;
   const a = document.activeElement;
   if (a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;
-  showVols(false);   // a scanned card shows its result in the Time in / out box
+  showVols(false); showSum(false);   // a scanned card shows its result in the Time in / out box
   $('tio').value = ''; $('tio').focus();
 });
 $('m-signout').onclick = () => ask('Sign out?', 'The last copy stays on this laptop until you sign in again.', 'Sign out', () => { auth = null; session = null; store.del('auth'); store.del('session'); bridge().then(b => b.signOut()).catch(() => {}); lastError = 'Signed out. Sign in to keep the dashboard up to date.'; render(); });
@@ -3927,11 +4094,12 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || sheetLocked) return;
   if (!$('modal').classList.contains('hidden')) closeSheet();
   else if (vols.open) showVols(false);
+  else if (sum.open) showSum(false);
   else if (edit && edit.armed) { edit.armed = ''; renderEditUi(); }
   else if (edit && edit.sel && edit.sel.length) { edit.sel = []; drawPins(); renderEditUi(); }
   else if (legendFocus) setLegend(legendFocus);
 });
-$('btn-edit').onclick = () => { if (vols.open) showVols(false); if (edit) leaveEdit(); else enterEdit(); };
+$('btn-edit').onclick = () => { if (vols.open) showVols(false); showSum(false); if (edit) leaveEdit(); else enterEdit(); };
 $('btn-closeall').onclick = closeAllCards;
 document.querySelectorAll('.legend [data-lg]').forEach(x => x.onclick = () => setLegend(x.dataset.lg));
 $('z-lbl').onclick = () => { ui.labels = ui.labels === false; saveUi(); render(); };

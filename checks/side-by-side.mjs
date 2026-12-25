@@ -4,7 +4,7 @@ import fs from 'fs'; import path from 'path'; import vm from 'vm'; import crypto
 import { createEngine } from '../lib/rules.js';
 process.env.TZ = 'Asia/Manila';
 const D = process.argv[2], DAYS = +process.argv[3] || 60;
-const src = ['Config', 'Menu', 'Source', 'Roster', 'Scans', 'Style', 'Helpers', 'Deploy', 'Api', 'Walkins', 'Base', 'NewYear', 'Manage'].map((x) => fs.readFileSync(path.join(D, 'tracker-code', x + '.gs'), 'utf8')).join('\n');
+const src = ['Config', 'Menu', 'Source', 'Roster', 'Scans', 'Style', 'Helpers', 'Deploy', 'Api', 'Walkins', 'Base', 'NewYear', 'Manage', 'Summary'].filter((x) => fs.existsSync(path.join(D, 'tracker-code', x + '.gs'))).map((x) => fs.readFileSync(path.join(D, 'tracker-code', x + '.gs'), 'utf8')).join('\n');
 const boot = fs.readFileSync(path.join(D, 'checks/new year test.js'), 'utf8').split('const boot=String.raw`')[1].split('\n`;\n')[0];
 const drive = String.raw`
 var API={ setClock(t){CLOCK=t}, seed(people, ic){

@@ -15,6 +15,9 @@
   The list is saved in Firebase (roster/test) so phones can use it. No spreadsheet is ever written to.
   Never put a password, a service account key or anyone's name in this file.
 
+  v1.3 25 Dec 2026  Caught up with back end 0.23, dashboard 0.11 and scanner 1.8: new left column, Time in box fix, Summary and Check List
+                    (made-up numbers and people). Tester is now the development version: updates are tried here first.
+                    Load a name list: test volunteers from a file on this device, saved in Firebase only.
   v1.2 25 Dec 2026  How the app is doing: speed, freezes, lost connections, problems and free-limit use on every device (lib/stats.js).
   v1.1 25 Dec 2026  After the stress test: phones share one saved picture of the day instead of each reading everything (lib/bridge.js).
   v1.0 25 Dec 2026  Scanner, map dashboard, live list, speed test, day check with hours, comparison and backup file (Tester F2b to F5).
@@ -57,8 +60,9 @@
   <section>
     <h2>2. Test volunteers</h2>
     <p id="rn" class="muted">Checking…</p>
-    <button id="load">Load from the tracker</button>
+    <button id="load">Load from the tracker</button> <button id="pick">Load a name list (file)</button><input type="file" id="file" accept=".csv,text/csv" hidden>
     <p class="muted">Needed once, and again when the Test Volunteers tab changes. Google asks to let this page view your Google Sheets; it cannot change them.</p>
+    <p class="muted">A name list replaces the list above. It is saved in Firebase for approved accounts only, never in this page. To go back, press Load from the tracker.</p>
     <div id="s2" class="st" role="status"></div>
   </section>
   <section>
@@ -107,7 +111,7 @@
     <div id="s8" class="st" role="status"></div>
   </section>
   </div>
-  <p class="muted">Tester v1.2 · <span id="rv"></span></p>
+  <p class="muted">Tester v1.3 · <span id="rv"></span></p>
 </main>
 <script type="module">
 import * as B from './lib/bridge.js';
@@ -174,6 +178,23 @@ act('load', 's2', async () => {
   if (!list.length) throw new Error('The Test Volunteers tab is empty.');
   await B.saveRoster(list); say('s2', list.length + ' test volunteers saved for the phones and the dashboard.', 'ok'); await fill();
 });
+
+// A name list from this device: Test ID, Name, Category, Clearance, Minor. Only the names given in the file are saved, only in Firebase.
+$('pick').onclick = () => { $('file').value = ''; $('file').click(); };
+$('file').onchange = async () => {
+  const f = $('file').files[0]; if (!f) return;
+  try {
+    const rows = [[]]; let c = '', q = false; const t = (await f.text()).replace(/^\uFEFF/, ''), end = () => { rows[rows.length - 1].push(c.trim()); c = ''; };
+    for (let i = 0; i < t.length; i++) { const x = t[i]; if (q) { if (x !== '"') c += x; else if (t[i + 1] === '"') { c += x; i++; } else q = false; } else if (x === '"') q = true; else if (x === ',') end(); else if (x === '\n') { end(); rows.push([]); } else if (x !== '\r') c += x; }
+    end();
+    const head = rows[0], at = (r, n) => { const i = head.indexOf(n); return i < 0 ? '' : r[i] || ''; };
+    if (!head.includes('Test ID') || !head.includes('Name')) throw new Error('This is not a Tester name list. It needs the columns Test ID and Name.');
+    const list = rows.slice(1).map((r) => ({ id: at(r, 'Test ID').toUpperCase(), name: at(r, 'Name'), cat: at(r, 'Category') || 'Others', clear: at(r, 'Clearance') || 'Cleared', minor: at(r, 'Minor') === 'Yes' })).filter((p) => /^@TEST-\d+$/.test(p.id) && p.name);
+    if (!list.length) throw new Error('No names were found in the file.');
+    if (new Set(list.map((p) => p.id)).size !== list.length) throw new Error('A Test ID is in the file twice. Nothing was saved.');
+    say('s2', 'Saving…'); await B.saveRoster(list); say('s2', list.length + ' people saved. Refresh the dashboard and the phones if they are open.', 'ok'); await fill();
+  } catch (e) { say('s2', B.why(e), 'bad'); }
+};
 
 // ---------- 5. Speed test ----------
 const probes = collection(B.db, 'probes'); let stopEcho = null;

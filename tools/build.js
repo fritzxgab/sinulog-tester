@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), acorn = require('acorn');
 const from = process.argv[2], root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(from, f), 'utf8');
 const out = (f, t) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), t); };
-const PAGE = '1.2';                                                  // raise with every change to scanner, dashboard or lib
+const PAGE = '1.3';                                                  // raise with every change to scanner, dashboard or lib
 
 // ---------- 1. The rules: only the functions that are really used, without comments ----------
 const head = fs.readFileSync(__dirname + '/engine-head.js', 'utf8'), tail = fs.readFileSync(__dirname + '/engine-tail.js', 'utf8');
@@ -31,7 +31,16 @@ out('lib/rules.js', '// Made by tools/build.js from the tracker\'s own rules (ba
 // ---------- Firebase's own files, kept here so the pages can start with no signal ----------
 const FB = ['app', 'auth', 'firestore'], fbDir = path.dirname(require.resolve('firebase/package.json'));
 FB.forEach((n) => out('lib/fb/firebase-' + n + '.js', fs.readFileSync(path.join(fbDir, 'firebase-' + n + '.js'), 'utf8').replace(/https:\/\/www\.gstatic\.com\/firebasejs\/[\d.]+\/firebase-app\.js/g, './firebase-app.js').replace(/\n?\/\/# sourceMappingURL=.*\s*$/, '\n')));
-const LIB = ['../lib/bridge.js', '../lib/rules.js', '../lib/stats.js'].concat(FB.map((n) => '../lib/fb/firebase-' + n + '.js'));
+
+// ---------- The Summary: Tester never reads the masterlist, so its numbers and people are made up. The words and groups are the tracker's own (Summary.gs) ----------
+const tmp = path.join(require('os').tmpdir(), 'tester-summary-' + process.pid + '.json');
+require('child_process').execFileSync(process.execPath, [path.join(from, 'checks/summary sample data.js'), path.join(from, 'tracker-code'), path.join(from, 'checks/new year test.js'), tmp]);
+const sample = JSON.parse(fs.readFileSync(tmp, 'utf8')); fs.unlinkSync(tmp);
+let who = 0;
+sample.full.checks.forEach((g) => g.items.forEach((x) => { who++; x[0] = 'Pretend ' + String(who).padStart(3, '0') + ' (TEST)'; x[1] = 'pretend' + who + '@example.com'; }));
+sample.full.masterlist = '';
+out('lib/sample.js', '// Made by tools/build.js. Made-up numbers and people for the Summary; the words come from the tracker (back end ' + release + ').\nexport const SAMPLE = ' + JSON.stringify(sample) + ';\n');
+const LIB = ['../lib/bridge.js', '../lib/rules.js', '../lib/stats.js', '../lib/sample.js'].concat(FB.map((n) => '../lib/fb/firebase-' + n + '.js'));
 
 // ---------- 2. The pages ----------
 const swap = (t, a, b, n) => { const c = t.split(a).length - 1; if (c !== (n || 1)) throw new Error('Expected ' + (n || 1) + ' of: ' + a.slice(0, 70) + ' … found ' + c); return t.split(a).join(b); };
@@ -118,6 +127,7 @@ function liveChange() { if (data && !TV) soon(120); }
 d = d.replace(/const BATCH_MS = 60000;[^\n]*/, 'const BATCH_MS = 400;   // Tester: actions are sent at once');
 d = cut(d, 'function manageSheet() {', 'function mgSignIn', "function manageSheet() { toast('Manage is not part of Tester. Test volunteers come from the Tester start page.'); }\n");
 d = cut(d, '  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), waitMs || 40000);', 'function mgShow', "  throw new Error('Manage is not part of Tester.');\n}\n\n");
+d = cut(d, 'function mgFix(g, i) {', '/** The next person of the group', "function mgFix() { toast('Practice list: these people are made up, so there is nothing to fix in Tester.'); }\n");
 d = d.split("'../logo.png'").join("'../scanner/logo.png'").split('../icon-').join('../scanner/icon-').split('"../logo.png"').join('"../scanner/logo.png"');
 if (/script\.google|accounts\.google|CONFIG\.|API_URL|google\.accounts/.test(d)) throw new Error('Dashboard still points to the real tracker: ' + d.match(/.{40}(script\.google|accounts\.google|CONFIG\.|API_URL|google\.accounts).{40}/)[0]);
 d = walkins(d);
