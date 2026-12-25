@@ -103,7 +103,11 @@ return {
     log.data.forEach((r, i) => { const t = r[m['Scan Time'] - 1]; if (dayOf_(t, tz_()) !== day) return; const c = String(r[m['Volunteer ID'] - 1]), v = holderOf_(c, t);
       (g[v] = g[v] || []).push({ i: String(r[0]), t: t, card: isSpare_(c) ? c : '', action: String(r[m['Action'] - 1] || '') }); });
     Object.keys(g).forEach((v) => Object.assign(o, timeLine_(g[v], day, tz_(), new Date()).res)); return o; }),
-  statuses: (now, day) => at(now, () => statusToday_(day))
+  statuses: (now, day) => at(now, () => statusToday_(day)),
+  marks: (now, day) => at(now, () => rows_(TABS[S.STATUS]).filter((r) => r['Updated At'] instanceof RealDate && dayOf_(toDate_(r['Date']), tz_()) === day).map((r) => ({ at: r['Updated At'], place: String(r['Code']), status: String(r['Status']) }))),
+  moves: (now, day) => at(now, () => { const sh = TABS[S.DEPLOY], m = headerMap_(sh); if (sh.getLastRow() < 2) return []; const v = (r, h) => r[m[h] - 1];
+    return sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).getValues().filter((r) => v(r, 'Volunteer ID') && v(r, 'When') instanceof RealDate && dayOf_(v(r, 'When'), tz_()) === day)
+      .map((r) => ({ at: v(r, 'When'), id: String(v(r, 'Volunteer ID')), action: String(v(r, 'Action')), place: String(v(r, 'Place')), role: String(v(r, 'Role')), from: String(v(r, 'From')), device: String(v(r, 'Device')) })); })
 };
 }
 export const RULES_VERSION = '__RULES__';

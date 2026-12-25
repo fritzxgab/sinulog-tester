@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), acorn = require('acorn');
 const from = process.argv[2], root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(from, f), 'utf8');
 const out = (f, t) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), t); };
-const PAGE = '1.4';                                                  // raise with every change to scanner, dashboard or lib
+const PAGE = '1.5';                                                  // raise with every change to scanner, dashboard or lib
 
 // ---------- 1. The rules: only the functions that are really used, without comments ----------
 const head = fs.readFileSync(__dirname + '/engine-head.js', 'utf8'), tail = fs.readFileSync(__dirname + '/engine-tail.js', 'utf8');
@@ -40,7 +40,7 @@ let who = 0;
 sample.full.checks.forEach((g) => g.items.forEach((x) => { who++; x[0] = 'Pretend ' + String(who).padStart(3, '0') + ' (TEST)'; x[1] = 'pretend' + who + '@example.com'; }));
 sample.full.masterlist = '';
 out('lib/sample.js', '// Made by tools/build.js. Made-up numbers and people for the Summary; the words come from the tracker (back end ' + release + ').\nexport const SAMPLE = ' + JSON.stringify(sample) + ';\n');
-const LIB = ['../lib/bridge.js', '../lib/rules.js', '../lib/stats.js', '../lib/sample.js'].concat(FB.map((n) => '../lib/fb/firebase-' + n + '.js'));
+const LIB = ['../lib/bridge.js', '../lib/rules.js', '../lib/stats.js', '../lib/sample.js', '../lib/mods.js'].concat(fs.readdirSync(path.join(root, 'mods')).filter((f) => f.endsWith('.js')).map((f) => '../mods/' + f)).concat(FB.map((n) => '../lib/fb/firebase-' + n + '.js'));
 
 // ---------- 2. The pages ----------
 const swap = (t, a, b, n) => { const c = t.split(a).length - 1; if (c !== (n || 1)) throw new Error('Expected ' + (n || 1) + ' of: ' + a.slice(0, 70) + ' … found ' + c); return t.split(a).join(b); };
@@ -80,6 +80,9 @@ const walkins = (t) => {
   return t.replace(/(<h2>New walk-in \$\{[^\n]*<\/h2>)/, '$1<p style="background:#fdecc8;color:#7c4a03;padding:8px 10px;border-radius:8px;margin:6px 0">Tester: type a made-up name and number, never a real person.</p>');
 };
 
+/** The modules (lib/mods.js and mods/): the page works without them. */
+const modules = (t, page) => swap(t, '</body>', "<script type=\"module\">import('../lib/mods.js').then((m) => m.start('" + page + "', bridge)).catch((e) => console.warn('Modules', e));</script>\n</body>");
+
 let s = noComment(read('web-pages/index.html'), 'scanner');
 s = cut(s, 'const CONFIG = {', 'const APP_VERSION', '');
 s = s.replace(/const APP_VERSION = '[^']*'/, "const APP_VERSION = 'Tester " + PAGE + "'");
@@ -105,6 +108,7 @@ s = swap(s, 'TEST COPY: scans here go to the test tracker only.', 'TESTER: pract
 if (/script\.google|accounts\.google|CONFIG\.|API_URL|google\.accounts/.test(s)) throw new Error('Scanner still points to the real tracker');
 s = swap(s, 'reg.update();', 'reg.update().catch(() => {});');            // no signal: an iPhone reported this as an error
 s = walkins(s);
+s = modules(s, 'scanner');
 out('scanner/index.html', s);
 out('scanner/manifest.webmanifest', manifest(read('web-pages/manifest.webmanifest'), 'Tester Scanner'));
 out('scanner/sw.js', worker('scan', ['./', 'index.html', 'jsQR.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'logo.png'].concat(LIB)));
@@ -136,6 +140,7 @@ d = walkins(d);
 d = swap(d, 'TEST COPY: this dashboard talks to the test tracker only.', 'TESTER: practice only. Nothing here counts for duty.');
 d = swap(d, "const saveQueue = () => { store.set('queue', queue);", "const saveQueue = () => { store.set('queue', queue); if (pendingCount()) soon(queue.scans.length ? 200 : 4000);");
 d = swap(d, "offerUndo.t = setTimeout(() => u.style.display = 'none', 10000)", "offerUndo.t = setTimeout(() => u.style.display = 'none', 4000)");
+d = modules(d, 'dashboard');
 out('dashboard/index.html', d);
 out('dashboard/manifest.webmanifest', manifest(read('web-pages/dashboard/manifest.webmanifest'), 'Tester Dashboard').split('../icon-').join('../scanner/icon-'));
 out('dashboard/sw.js', worker('dash', ['./', 'index.html', 'map.svg', 'manifest.webmanifest', '../scanner/logo.png', '../scanner/icon-192.png', '../scanner/icon-512.png'].concat(LIB)));

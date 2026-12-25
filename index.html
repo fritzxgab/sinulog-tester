@@ -15,6 +15,7 @@
   The list is saved in Firebase (roster/test) so phones can use it. No spreadsheet is ever written to.
   Never put a password, a service account key or anyone's name in this file.
 
+  v1.5 25 Dec 2026  Modules: 12 separate additions with their own on/off switches and comments (lib/mods.js, lib/modpanel.js, mods/).
   v1.4 25 Dec 2026  Checking for a new version with no signal no longer logs an error on iPhones. New checks: shift.py, reopen.py.
   v1.3 25 Dec 2026  Caught up with back end 0.23, dashboard 0.11 and scanner 1.8: new left column, Time in box fix, Summary and Check List
                     (made-up numbers and people). Tester is now the development version: updates are tried here first.
@@ -111,8 +112,13 @@
     <div id="sure" hidden><p id="suret"></p><div class="row"><button id="yes" class="danger">Yes, clear</button><button id="no">Cancel</button></div></div>
     <div id="s8" class="st" role="status"></div>
   </section>
+  <section id="mods">
+    <h2>9. Modules</h2>
+    <p>Twelve additions, each on its own. Take the tick off to turn one off on every device at once. Leave a comment and Claude will read it.</p>
+    <div id="modlist"></div>
+  </section>
   </div>
-  <p class="muted">Tester v1.4 · <span id="rv"></span></p>
+  <p class="muted">Tester v1.5 · <span id="rv"></span></p>
 </main>
 <script type="module">
 import * as B from './lib/bridge.js';
@@ -140,7 +146,7 @@ async function opened() {
   $('in').hidden = !!u; $('in').disabled = false; $('out').hidden = !u;
   if (!u) { $('app').hidden = true; $('who').textContent = 'Use the Google Account that was approved for testing.'; if (!$('s1').classList.contains('bad')) say('s1', ''); return; }
   $('who').textContent = 'Signed in as ' + u.email; say('s1', 'Checking your access…');
-  try { const s = await B.checkAccess(); say('s1', 'Approved. Firebase saved a test note and read it back in ' + s.toFixed(1) + ' seconds.', 'ok'); $('app').hidden = false; await fill(); }
+  try { const s = await B.checkAccess(); say('s1', 'Approved. Firebase saved a test note and read it back in ' + s.toFixed(1) + ' seconds.', 'ok'); $('app').hidden = false; await fill(); modules().catch(() => {}); }
   catch (e) { if (e.code === 'permission-denied') { say('s1', u.email + ' is not approved for Tester. Sign in with an approved account.', 'bad'); await B.signOut(); await opened(); } else say('s1', e.message, 'bad'); }
 }
 $('in').onclick = async () => { say('s1', 'Waiting for the Google window…'); try { await B.signIn(); say('s1', ''); await opened(); } catch (e) { say('s1', e.message, 'bad'); } };
@@ -293,6 +299,10 @@ $('no').onclick = () => { $('sure').hidden = true; };
 $('clr').onclick = () => ask('This removes today’s scans, deployments and statuses from Tester for everyone. It can’t be undone. The real tracker is not touched.', () => B.clearDay(B.ymd(Date.now())));
 $('clrs').onclick = () => ask('This removes made-up walk-ins, Spare ID links, saved pins, added places and added Base roles from Tester. It can’t be undone. The real tracker is not touched.', () => B.clearDay('setup'));
 act('yes', 's8', async () => { const n = await doClear(); $('sure').hidden = true; say('s8', n + ' record(s) removed.', 'ok'); await fill(); });
+
+// ---------- 9. Modules ----------
+let modsOn = false;
+async function modules() { if (modsOn) return; modsOn = true; const F = await import('./lib/fb/firebase-firestore.js'); (await import('./lib/modpanel.js')).panel($('modlist'), B, F); (await import('./lib/mods.js')).start('start', async () => B); }
 
 opened().then(() => { if (!$('app').hidden) runs().catch(() => {}); });
 </script>
