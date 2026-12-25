@@ -32,7 +32,7 @@ export const make = (dev) => {
   const D = db(dev);
   const col = (d, name) => ({ col: name, w: [], dev }), doc = (d, name, id) => (d.col ? { path: d.col + '/' + name, id: name, dev } : { path: name + '/' + id, id, dev });          // from the database, or from a collection
   const query = (c, ...x) => { const q = { col: c.col, w: c.w.slice(), dev, o: c.o, l: c.l }; x.forEach((y) => { if (y.k === 'w') q.w.push(y); if (y.k === 'o') q.o = y; if (y.k === 'l') q.l = y.n; }); return q; };
-  const hit = (q, p, d) => p.startsWith(q.col + '/') && q.w.every(({ f, op, v }) => { const a = val(d[f]), b = val(v); return a !== undefined && (op === '==' ? a === b : op === '<' ? a < b : op === '>' ? a > b : a >= b); });
+  const hit = (q, p, d) => p.startsWith(q.col + '/') && q.w.every(({ f, op, v }) => { const a = val(d[f]), b = val(v); return a !== undefined && (op === 'array-contains-any' ? Array.isArray(a) && a.some((y) => v.includes(y)) : op === '==' ? a === b : op === '<' ? a < b : op === '>' ? a > b : a >= b); });
   const find = (q) => { let r = [...sim.docs].filter(([p, d]) => hit(q, p, d)); if (q.o) r.sort((a, b) => (val(a[1][q.o.f]) < val(b[1][q.o.f]) ? -1 : 1) * (q.o.d === 'desc' ? -1 : 1)); if (q.l) r = r.slice(0, q.l); return r; };
   const D1 = (p, d) => ({ id: p.split('/')[1], ref: { path: p, id: p.split('/')[1], dev }, data: () => d, exists: () => !!d, metadata: { hasPendingWrites: false, fromCache: false } });
   const changed = (paths) => sim.subs.forEach((s) => {
@@ -54,7 +54,7 @@ export const make = (dev) => {
       s.push = (ch) => send(ch, false);
       net(dev, 120, () => { if (!s.on) return; sim.subs.add(s); if (s.ref) send([], true); else { const r = find(q); r.forEach(([p]) => s.has.add(p)); send(r.map(([p, d]) => [p, d, 'added']), true); } });
       return () => { s.on = false; sim.subs.delete(s); }; },
-    getDocs: (q) => new Promise((ok) => net(dev, 250, () => { const r = find(q); bill(dev, Math.max(1, r.length), 0); r.forEach((x) => out(x[1])); ok({ size: r.length, empty: !r.length, docs: r.map(([p, d]) => D1(p, d)) }); })),
+    getDocsFromServer: (q) => new Promise((ok, no) => { let over = false; setTimeout(() => { if (cl(dev).off) { over = true; no(Object.assign(new Error('No connection'), { code: 'unavailable' })); } }, 10000); net(dev, 250, () => { if (over) return; const r = find(q); bill(dev, Math.max(1, r.length), 0); r.forEach((x) => out(x[1])); ok({ size: r.length, empty: !r.length, docs: r.map(([p, d]) => D1(p, d)) }); }); }),
     getDocFromServer: (ref) => new Promise((ok) => net(dev, 250, () => { bill(dev, 1, 0); ok(D1(ref.path, sim.docs.get(ref.path))); })),
     setDoc: (ref, data, o) => commit([['set', ref, data, o && o.merge]]),
     writeBatch: () => { const ops = []; return { set: (r, d, o) => ops.push(['set', r, d, o && o.merge]), delete: (r) => ops.push(['delete', r]), commit: () => commit(ops) }; },

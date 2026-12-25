@@ -15,6 +15,7 @@
   The list is saved in Firebase (roster/test) so phones can use it. No spreadsheet is ever written to.
   Never put a password, a service account key or anyone's name in this file.
 
+  v1.6 25 Dec 2026  After the big stress test: every save goes out once, also after hours without data; phones no longer read each other's Got it.
   v1.5 25 Dec 2026  Modules: 12 separate additions with their own on/off switches and comments (lib/mods.js, lib/modpanel.js, mods/).
   v1.4 25 Dec 2026  Checking for a new version with no signal no longer logs an error on iPhones. New checks: shift.py, reopen.py.
   v1.3 25 Dec 2026  Caught up with back end 0.23, dashboard 0.11 and scanner 1.8: new left column, Time in box fix, Summary and Check List
@@ -118,7 +119,7 @@
     <div id="modlist"></div>
   </section>
   </div>
-  <p class="muted">Tester v1.5 · <span id="rv"></span></p>
+  <p class="muted">Tester v1.6 · <span id="rv"></span></p>
 </main>
 <script type="module">
 import * as B from './lib/bridge.js';

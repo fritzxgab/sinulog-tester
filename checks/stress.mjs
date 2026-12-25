@@ -8,12 +8,12 @@ let seed = 11 + X; sim.rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7ffff
 // every device gets its own copy of lib/bridge.js, joined to the pretend Firebase
 const T = fs.mkdtempSync(path.join(os.tmpdir(), 'tester-')); fs.writeFileSync(T + '/package.json', '{"type":"module"}'); fs.copyFileSync(root + '/lib/rules.js', T + '/rules.js'); fs.copyFileSync(root + '/lib/stats.js', T + '/stats.js'); fs.copyFileSync(root + '/lib/sample.js', T + '/sample.js');
 fs.writeFileSync(T + '/stub.js', "export const g = globalThis.FAKE;\n");
-const names = ['initializeFirestore', 'memoryLocalCache', 'connectFirestoreEmulator', 'collection', 'doc', 'query', 'where', 'orderBy', 'limit', 'onSnapshot', 'getDocs', 'getDocFromServer', 'setDoc', 'writeBatch', 'serverTimestamp', 'runTransaction', 'Timestamp', 'Bytes'];
+const names = ['initializeFirestore', 'memoryLocalCache', 'connectFirestoreEmulator', 'collection', 'doc', 'query', 'where', 'orderBy', 'limit', 'onSnapshot', 'getDocsFromServer', 'getDocFromServer', 'setDoc', 'writeBatch', 'serverTimestamp', 'runTransaction', 'Timestamp', 'Bytes'];
 globalThis.location = { hostname: 'stress', pathname: '/' }; Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
 const src = fs.readFileSync(root + '/lib/bridge.js', 'utf8').replace(/import \{[^}]*\}\s*from '\.\/fb\/[^']+';/g, '');
 async function device(name) {
   const u = { uid: name, email: name + '@example.com' }; globalThis.FAKE = globalThis.FAKE || {}; globalThis.FAKE[name] = make(name);
-  const head = `const { ${names.join(', ')} } = globalThis.FAKE['${name}']; const localStorage = { getItem: () => null, setItem() {} }; const initializeApp = () => ({}), getAuth = () => ({ currentUser: ${JSON.stringify(u)} }), onAuthStateChanged = (a, f) => f(${JSON.stringify(u)}), fbSignOut = async () => {}, connectAuthEmulator = () => {}, GoogleAuthProvider = class {};\n`;
+  const head = `const { ${names.join(', ').replace('getDocsFromServer', 'getDocsFromServer: getDocs')} } = globalThis.FAKE['${name}']; const localStorage = { getItem: () => null, setItem() {} }; const initializeApp = () => ({}), getAuth = () => ({ currentUser: ${JSON.stringify(u)} }), onAuthStateChanged = (a, f) => f(${JSON.stringify(u)}), fbSignOut = async () => {}, connectAuthEmulator = () => {}, GoogleAuthProvider = class {};\n`;
   fs.writeFileSync(`${T}/b-${name}.js`, src.replace(/(\n)(?=export const VERSION)/, '\n' + head)); return import(pathToFileURL(`${T}/b-${name}.js`).href);
 }
 const DAY = '2027-01-17', at = (h) => Date.parse(DAY + 'T00:00:00+08:00') + h * 3600000;
