@@ -8,7 +8,7 @@ Pretend people and a pretend Firebase only. Nothing here touches the real Tester
 3. `pip install playwright`, then `python3 -m playwright install chromium webkit`.
 
 ## Build the pages
-`NODE_PATH=<work folder>/node_modules node tools/build.js <copy of the tracker backup>`. Tester v1.7 is made from branch `next-0.23` of the private backup. Raise PAGE in `tools/build.js`, VERSION in `lib/bridge.js` and the number in `index.html` with every change.
+`NODE_PATH=<work folder>/node_modules node tools/build.js <copy of the tracker backup>`. Tester v1.8 is made from branch `next-0.23` of the private backup. Raise PAGE in `tools/build.js`, VERSION in `lib/bridge.js` and the number in `index.html` with every change.
 
 ## Without a browser
 - `node checks/scenarios.mjs <day> [volunteers] [phones] [laptops]`: whole pretend days (random, sessions, rush, moves, nosignal, stuck, nolaptop, modules, worst)
