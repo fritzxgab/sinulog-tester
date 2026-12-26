@@ -15,6 +15,8 @@
   The list is saved in Firebase (roster/test) so phones can use it. No spreadsheet is ever written to.
   Never put a password, a service account key or anyone's name in this file.
 
+  v1.9 26 Dec 2026  The locked preset (asked for by Fritz): the places, pins and markups of "Basilica Station Assignments" from the spreadsheet
+                    version are built in. It can't be changed, replaced or removed; an edited copy is saved as a new layout.
   v1.8 25 Dec 2026  Requests: a need or a place that is not on the list can be typed (asked for by Fritz).
   v1.7 25 Dec 2026  Roll call and Requests work by radio from the Base laptop (asked for by Fritz); their phone screens are gone. The older design is in archive/.
   v1.6 25 Dec 2026  After the big stress test: every save goes out once, also after hours without data; phones no longer read each other's Got it.
@@ -121,7 +123,7 @@
     <div id="modlist"></div>
   </section>
   </div>
-  <p class="muted">Tester v1.8 · <span id="rv"></span></p>
+  <p class="muted">Tester v1.9 · <span id="rv"></span></p>
 </main>
 <script type="module">
 import * as B from './lib/bridge.js';

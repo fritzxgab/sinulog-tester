@@ -7,6 +7,33 @@ const fresh = () => {                                               // every eve
   STATE_CACHE_ = null; SETTINGS_CACHE_ = null; TZ_CACHE_ = null; SCANS_CACHE_ = null; LINKS_CACHE_ = null; NAMES_CACHE_ = null;
   ROSTER_CACHE_ = null; TESTVOL_CACHE_ = null; BATCH_ = null; MIG011_ = false; MIG012_ = false;
 };
+// The locked preset (tools/preset.json): the places, pins and markups Fritz plotted in the spreadsheet version. It is put in fresh every
+// time the day is worked out and can't be saved over, so it never disappears. An edited copy is saved as a new layout.
+const PRESET = __PRESET__;
+const samePreset = (n) => String(n || '').replace(/\s+/g, ' ').trim().toLowerCase() === PRESET.name.toLowerCase();
+const placeRow = (p) => [p.code, p.name, p.label, p.type, p.roles.map((x) => '• ' + x).join('\n'), p.max, p.chairs, p.beds, true, p.min, p.description];
+function putPreset() {
+  const when = Utilities.parseDate(PRESET.savedAt), base = 'Day · __PRESET_DAY__';                // the day copy is what each day starts from until pins are saved for a day
+  [PRESET.name, base].forEach((n) => {
+    PRESET.pins.forEach((p) => TABS.Layouts.g.push([n, p.code, p.x, p.y, PRESET.mapVersion, 'Preset', when, p.level, '', '']));
+    TABS.Markups.g.push([n, 1, JSON.stringify(PRESET.markups), 'Preset', when]);
+  });
+}
+/** A picture of the day saved by a version before 1.9 has no preset: put it in, and keep pins that were saved for that day. */
+function keepPreset() {
+  const L = TABS.Layouts, M = TABS.Markups, P = TABS.Stations, base = 'Day · __PRESET_DAY__';
+  if (L.g.some((r, i) => i && samePreset(r[0]))) return;
+  const old = [L, M].map((t) => t.g.filter((r, i) => i && r[0] === base)), own = old[0].length > 0;
+  putPreset();
+  if (own) [L, M].forEach((t, i) => { t.g = t.g.filter((r) => r[0] !== base).concat(old[i]); });
+  PRESET.places.forEach((p) => { const i = P.g.findIndex((r, k) => k && String(r[0]).toUpperCase() === p.code); if (i > 0) P.g[i] = placeRow(p); else P.g.push(placeRow(p)); });
+}
+/** Why a change is refused because of the preset ('' = allowed). */
+function presetBlock(action, d) {
+  if (action === 'saveLayout' && samePreset(d.layout)) return 'The preset "' + PRESET.name + '" is locked. Save your changes as a new layout with another name.';
+  const p = action === 'removePlace' && PRESET.places.find((x) => x.code === String(d.code || '').toUpperCase());
+  return p ? p.name + ' is part of the locked preset, so it can\'t be removed. You can take its pin off a day\'s map.' : '';
+}
 const DAY_ACTIONS = BATCH_KINDS.concat(['sameAsYesterday']);
 const SETUP_ACTIONS = ['saveLayout', 'savePlace', 'removePlace', 'addBaseRole', 'removeBaseRole'];
 
@@ -20,7 +47,8 @@ function reset(people, settings) {
   roster.forEach((p) => TABS[S.TESTVOL].g.push([p.id, p.name, p.cat, p.clear, p.minor ? 'Yes' : 'No']));
   Object.entries(Object.assign({ 'Duty Year': '2027', 'Flag Mode': 'WARN', 'Uncleared Mode': 'WARN', 'Time Zone': 'Asia/Manila', 'Usable Spare IDs': '', 'Main Incident Commander': '' }, settings || {}))
     .forEach((x) => TABS.Settings.g.push(x));
-  STATIONS_SEED.forEach((x) => { const z = TEAM_SIZES[x[0]] || ['', '']; TABS.Stations.g.push(x.concat([z[1], '', '', true, z[0], ''])); });
+  PRESET.places.forEach((p) => TABS.Stations.g.push(placeRow(p)));
+  putPreset();
   BASE_ROLES_SEED.forEach((r) => TABS['Base Roles'].g.push(r.slice()));
   for (let i = 1; i <= SPARES; i++) TABS.IDs.g.push(['@TEST-SLV*' + String(i).padStart(3, '0'), 'Spare ID', '', '', SPARE_TYPE, '', '', '', '']);
   fresh();
@@ -58,6 +86,7 @@ function apply(ev) {
     } else {
       const d = Object.assign({}, ev.data, { opId: ev.id });
       if (SETUP_ACTIONS.indexOf(ev.action) === -1 && DAY_ACTIONS.indexOf(ev.action) === -1) throw new Error('Unknown request: ' + ev.action);
+      const locked = presetBlock(ev.action, d); if (locked) throw new Error(locked);
       if (ev.action === 'sameAsYesterday' && ev.prev) {              // the earlier day's statuses travel with the event
         const sh = TABS[S.STATUS], m = headerMap_(sh);
         ev.prev.codes.forEach((c) => { const row = new Array(sh.getLastColumn()).fill(''); row[m['Date'] - 1] = ev.prev.day; row[m['Code'] - 1] = c; row[m['Status'] - 1] = STATUS.ACTIVE; appendRows_(sh, [row]); });
@@ -91,7 +120,7 @@ const SKIP = [S.TESTVOL, S.SETTINGS];
 function save() { const t = {}; Object.keys(TABS).forEach((n) => { if (SKIP.indexOf(n) === -1) t[n] = Array.from(TABS[n].g, (r) => (r || []).map(box)); }); return { t, p: Object.assign({}, PROPS), r: Object.fromEntries(Object.entries(results).map(([k, x]) => [k, x.ok ? 1 : x.error])) }; }
 function load(x) {
   Object.keys(x.t).forEach((n) => { TABS[n] = new Tab(n); TABS[n].g = x.t[n].map((r) => r.map(unbox)); }); Object.assign(PROPS, x.p);
-  results = Object.fromEntries(Object.entries(x.r).map(([k, y]) => [k, y === 1 ? { ok: true, message: 'Already recorded', warnings: [] } : { ok: false, error: y }])); fresh();
+  results = Object.fromEntries(Object.entries(x.r).map(([k, y]) => [k, y === 1 ? { ok: true, message: 'Already recorded', warnings: [] } : { ok: false, error: y }])); keepPreset(); fresh();
 }
 return {
   reset, apply, save, load,

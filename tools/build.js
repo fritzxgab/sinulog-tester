@@ -3,10 +3,11 @@
 const fs = require('fs'), path = require('path'), acorn = require('acorn');
 const from = process.argv[2], root = path.join(__dirname, '..'), read = (f) => fs.readFileSync(path.join(from, f), 'utf8');
 const out = (f, t) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), t); };
-const PAGE = '1.8';                                                  // raise with every change to scanner, dashboard or lib
+const PAGE = '1.9';                                                  // raise with every change to scanner, dashboard or lib
 
 // ---------- 1. The rules: only the functions that are really used, without comments ----------
-const head = fs.readFileSync(__dirname + '/engine-head.js', 'utf8'), tail = fs.readFileSync(__dirname + '/engine-tail.js', 'utf8');
+const PRESET = JSON.parse(fs.readFileSync(__dirname + '/preset.json', 'utf8')), PRESET_DAY = '2026-12-26';   // the locked layout, and the day it starts from here
+const head = fs.readFileSync(__dirname + '/engine-head.js', 'utf8'), tail = fs.readFileSync(__dirname + '/engine-tail.js', 'utf8').replace('__PRESET__', () => JSON.stringify(PRESET)).split('__PRESET_DAY__').join(PRESET_DAY);
 const decl = Object.create(null);
 ['Config', 'Helpers', 'Source', 'Scans', 'Deploy', 'Base', 'Walkins', 'Api', 'Roster'].forEach((f) => {
   let src = read('tracker-code/' + f + '.gs');
@@ -140,6 +141,36 @@ d = walkins(d);
 d = swap(d, 'TEST COPY: this dashboard talks to the test tracker only.', 'TESTER: practice only. Nothing here counts for duty.');
 d = swap(d, "const saveQueue = () => { store.set('queue', queue);", "const saveQueue = () => { store.set('queue', queue); if (pendingCount()) soon(queue.scans.length ? 200 : 4000);");
 d = swap(d, "offerUndo.t = setTimeout(() => u.style.display = 'none', 10000)", "offerUndo.t = setTimeout(() => u.style.display = 'none', 4000)");
+// The locked preset: it can be used and copied, never changed. An edited copy gets its own name.
+d = swap(d, "const namedLayouts = () => Object.keys((data && data.layouts) || {}).filter(n => !isDayLayout(n)).sort();",
+  "const PRESET = " + JSON.stringify(PRESET.name) + ";   // locked: lib/rules.js puts it in fresh every time and refuses to change it\nconst isPreset = (n) => String(n || '').replace(/\\s+/g, ' ').trim().toLowerCase() === PRESET.toLowerCase();\nconst namedLayouts = () => Object.keys((data && data.layouts) || {}).filter(n => !isDayLayout(n)).sort((a, b) => isPreset(b) - isPreset(a) || (a < b ? -1 : 1));\nconst layoutLabel = (n) => (isPreset(n) ? 'Locked preset: ' : '') + n;");
+d = swap(d, "dirty: edit.dirty, target: edit.target || '' }); }", "dirty: edit.dirty, target: edit.target || '', copyOf: edit.copyOf || '' }); }");
+d = swap(d, "dirty: false, armed: '', target: target || '',", "dirty: false, armed: '', target: isPreset(target) ? '' : target || '', copyOf: isPreset(target) ? target : '',");
+d = swap(d, "dirty: true, armed: '', target: d.target || '',", "dirty: true, armed: '', target: d.target || '', copyOf: d.copyOf || '',");
+d = swap(d, "<button data-i=\"${i}\">Saved layout: ${esc(n)} (", "<button data-i=\"${i}\">${isPreset(n) ? 'Make a new layout from the locked preset: ' : 'Saved layout: '}${esc(n)} (");
+d = swap(d, "Editing a saved layout changes only that layout, not today's pins.", "The locked preset never changes: your edits are saved as a new layout. Editing a saved layout changes only that layout, not today's pins.");
+d = swap(d, "<b>Edit Mode${edit.target ? ", "<b>Edit Mode${edit.copyOf ? ': a new layout made from \"' + esc(edit.copyOf) + '\"' : edit.target ? ");
+d = swap(d, "</b>${edit.target ? ' <span class=\"tag warn\"", "</b>${edit.target || edit.copyOf ? ' <span class=\"tag warn\"");
+d = swap(d, "${names.map(n => `<option value=\"${esc(n)}\">${esc(n)} (${(ls[n].pins || []).length} pins)</option>`).join('')}", "${names.map(n => `<option value=\"${esc(n)}\">${esc(layoutLabel(n))} (${(ls[n].pins || []).length} pins)</option>`).join('')}");
+d = swap(d, "  if (edit.target) {\n    const n = edit.target;", `  if (edit.copyOf) {
+    openSheet(\`<h2>Save as a new layout</h2><p>"\${esc(edit.copyOf)}" is locked and stays as it is. Your \${edit.pins.length} pin(s) and \${edit.markups.length} markup(s) are kept under a new name.</p>
+      <label>Name of the new layout</label><input id="cp-n" maxlength="40" placeholder="e.g. Fiesta Sunday" autocomplete="off"><p class="err hidden" id="cp-err"></p>
+      <div class="actions"><button class="dark" id="cf-go">Save the new layout</button><button id="cf-x">Cancel</button></div>\`);
+    $('cf-x').onclick = closeSheet;
+    $('cf-go').onclick = (e) => {
+      const n = $('cp-n').value.trim().replace(/\\s+/g, ' '), err = (m) => { $('cp-err').textContent = m; $('cp-err').classList.remove('hidden'); };
+      if (!n) return err('Type a name for the new layout.');
+      if (isPreset(n)) return err('That is the name of the locked preset. Choose another name.');
+      if (/^day\\b/i.test(n)) return err('Names starting with "Day" are kept for the daily pins. Choose another name.');
+      if (namedLayouts().some(x => x.toLowerCase() === n.toLowerCase())) return err('"' + n + '" already exists. Choose another name.');
+      doSave(n, e.currentTarget, true);
+    };
+    return;
+  }
+  if (edit.target) {
+    const n = edit.target;`);
+d = swap(d, "const names = namedLayouts();\n  const pl = places();", "const all = namedLayouts(), names = all.filter(n => !isPreset(n));   // the preset can't be replaced\n  const pl = places();");
+d = swap(d, "if (names.some(n => n.toLowerCase() === named.toLowerCase())) return err(", "if (isPreset(named)) return err('That is the name of the locked preset. Choose another name.');\n        if (names.some(n => n.toLowerCase() === named.toLowerCase())) return err(");
 d = modules(d, 'dashboard');
 out('dashboard/index.html', d);
 out('dashboard/manifest.webmanifest', manifest(read('web-pages/dashboard/manifest.webmanifest'), 'Tester Dashboard').split('../icon-').join('../scanner/icon-'));

@@ -8,7 +8,7 @@
 <link rel="icon" href="../scanner/icon-192.png">
 <title>SLSCI Sinulog ToD Base</title>
 <!--
-  Sinulog Tester dashboard v1.8. A test copy, saved in Firebase (project sinulog-tester). It never reaches the real tracker.
+  Sinulog Tester dashboard v1.9. A test copy, saved in Firebase (project sinulog-tester). It never reaches the real tracker.
   Made by tools/build.js. Change tools/build.js, not this file.
 -->
 <style>
@@ -439,7 +439,7 @@
   setTimeout(done, 2800);
 })();
 // ---------------- CONFIG (change only these lines at handover; same values as the scanner) ----------------
-const APP_VERSION = 'Tester 1.8';
+const APP_VERSION = 'Tester 1.9';
 const TEST = true;
 const TV = /[?&]tv\b/.test(location.search);
 const PREFIX = 'tester.dash.';
@@ -684,7 +684,10 @@ function currentLayout() {
   const day = name.slice(DAY_PREFIX.length);
   return { name, day, today: day === today, pins: ls[name].pins || [], mapVersion: ls[name].mapVersion, markups: ls[name].markups || [] };
 }
-const namedLayouts = () => Object.keys((data && data.layouts) || {}).filter(n => !isDayLayout(n)).sort();
+const PRESET = "Basilica Station Assignments";   // locked: lib/rules.js puts it in fresh every time and refuses to change it
+const isPreset = (n) => String(n || '').replace(/\s+/g, ' ').trim().toLowerCase() === PRESET.toLowerCase();
+const namedLayouts = () => Object.keys((data && data.layouts) || {}).filter(n => !isDayLayout(n)).sort((a, b) => isPreset(b) - isPreset(a) || (a < b ? -1 : 1));
+const layoutLabel = (n) => (isPreset(n) ? 'Locked preset: ' : '') + n;
 const pinOf = (code) => { const lay = currentLayout(); return lay ? lay.pins.find(p => String(p.code).toUpperCase() === code) : null; };
 /** A place needs its pin on the map before it can be set Active or Occupied (decided by Fritz, 14 Dec 2026). */
 const hasPin = (code) => { const lay = currentLayout(); return !!(lay && lay.pins.some(p => String(p.code).toUpperCase() === code && !isNaN(+p.x) && p.x !== '')); };
@@ -1410,7 +1413,7 @@ function subOf(code) {
   return (pin && pin.level === 'Upper' ? '▲ ' : pin && pin.level === 'Under' ? '▼ ' : '') + d;
 }
 
-function saveDraft() { store.set('draft', { date: todayYmd(), pins: edit.pins, markups: edit.markups, dirty: edit.dirty, target: edit.target || '' }); }
+function saveDraft() { store.set('draft', { date: todayYmd(), pins: edit.pins, markups: edit.markups, dirty: edit.dirty, target: edit.target || '', copyOf: edit.copyOf || '' }); }
 function markDirty() { edit.dirty = true; saveDraft(); render(); }
 
 function enterEdit() {
@@ -1419,7 +1422,7 @@ function enterEdit() {
     .filter(p => !isNaN(p.x) && !isNaN(p.y));
   const start = (target) => {
     const lay = currentLayout();
-    edit = { pins: target ? fromPins(data.layouts[target].pins) : fromPins(lay && lay.pins), dirty: false, armed: '', target: target || '',
+    edit = { pins: target ? fromPins(data.layouts[target].pins) : fromPins(lay && lay.pins), dirty: false, armed: '', target: isPreset(target) ? '' : target || '', copyOf: isPreset(target) ? target : '',
              markups: cloneMk(target ? data.layouts[target].markups : lay && lay.markups), tool: 'pins', sel: [], undo: [] };
     closeSheet(); cards = []; render();
   };
@@ -1430,7 +1433,7 @@ function enterEdit() {
   };
   const d = store.get('draft', null);
   if (d && d.date === todayYmd() && d.dirty && Array.isArray(d.pins) && (!d.target || (data.layouts || {})[d.target])) {
-    edit = { pins: d.pins, dirty: true, armed: '', target: d.target || '', markups: cloneMk(d.markups), tool: 'pins', sel: [], undo: [] };
+    edit = { pins: d.pins, dirty: true, armed: '', target: d.target || '', copyOf: d.copyOf || '', markups: cloneMk(d.markups), tool: 'pins', sel: [], undo: [] };
     cards = []; render();
     toast('Your unsaved pin changes were kept on this laptop' + (d.target ? ' (layout "' + d.target + '").' : '.'));
     return;
@@ -1440,8 +1443,8 @@ function enterEdit() {
   const lay = currentLayout();
   openSheet(`<h2>What do you want to edit?</h2>
     <div class="lvl"><button class="dark" id="ew-today">Today's pins${lay && lay.today ? ' (saved and locked)' : ''}</button>
-    ${names.map((n, i) => `<button data-i="${i}">Saved layout: ${esc(n)} (${(data.layouts[n].pins || []).length} pins)</button>`).join('')}</div>
-    <p class="muted" style="font-size:12px">Editing a saved layout changes only that layout, not today's pins. To use it today, edit today's pins and press Load a layout.</p>
+    ${names.map((n, i) => `<button data-i="${i}">${isPreset(n) ? 'Make a new layout from the locked preset: ' : 'Saved layout: '}${esc(n)} (${(data.layouts[n].pins || []).length} pins)</button>`).join('')}</div>
+    <p class="muted" style="font-size:12px">The locked preset never changes: your edits are saved as a new layout. Editing a saved layout changes only that layout, not today's pins. To use it today, edit today's pins and press Load a layout.</p>
     <div class="actions"><button id="ew-x">Cancel</button></div>`);
   $('ew-today').onclick = today;
   $('ew-x').onclick = closeSheet;
@@ -1821,7 +1824,7 @@ function renderEditUi() {
   const free = Object.keys(pl).filter(k => pl[k].active && !pinned[k])
     .sort((a, b) => ((order[pl[a].type] ?? 3) - (order[pl[b].type] ?? 3)) || a.localeCompare(b, undefined, { numeric: true }));
   if (edit.armed && !free.includes(edit.armed)) edit.armed = '';
-  $('edit-bar').innerHTML = `<b>Edit Mode${edit.target ? ': saved layout "' + esc(edit.target) + '"' : ": today's map"}</b>${edit.target ? ' <span class="tag warn" style="font-size:12px">not today\'s map: Save offers to use it today</span>' : ''}<span class="grow">${edit.armed
+  $('edit-bar').innerHTML = `<b>Edit Mode${edit.copyOf ? ': a new layout made from "' + esc(edit.copyOf) + '"' : edit.target ? ': saved layout "' + esc(edit.target) + '"' : ": today's map"}</b>${edit.target || edit.copyOf ? ' <span class="tag warn" style="font-size:12px">not today\'s map: Save offers to use it today</span>' : ''}<span class="grow">${edit.armed
       ? 'Click the spot on the map for <b>' + esc(pl[edit.armed].name) + '</b> (Esc to stop).'
       : mkActive() ? 'Draw on the map. Markups are saved with the pins (Save and lock). Choose <b>Pins / map</b> (tools panel) to move the map or the pins again.'
       : 'Drag a place from the strip onto the map, or click it and then the spot. Drag a pin to move it; click a pin for its level and description.'}
@@ -1923,7 +1926,7 @@ function loadFlow() {
   if (!names.length) { toast('No named layouts yet. Save and lock can keep one for a repeat day.'); return; }
   const ls = data.layouts;
   openSheet(`<h2>Load a layout</h2><p class="muted">Puts a named layout's pins on the map in place of the ones there now. Nothing is saved until you press Save and lock.</p>
-    <label>Layout</label><select id="ld-n">${names.map(n => `<option value="${esc(n)}">${esc(n)} (${(ls[n].pins || []).length} pins)</option>`).join('')}</select>
+    <label>Layout</label><select id="ld-n">${names.map(n => `<option value="${esc(n)}">${esc(layoutLabel(n))} (${(ls[n].pins || []).length} pins)</option>`).join('')}</select>
     <div class="actions"><button class="dark" id="ld-go">Load</button><button id="ld-x">Cancel</button></div>`);
   $('ld-x').onclick = closeSheet;
   $('ld-go').onclick = () => {
@@ -1938,6 +1941,21 @@ function loadFlow() {
 /** Save and lock today's pins; optionally keep them as a named layout (new, or replacing one), with a confirm step. */
 function saveFlow() {
   if (!edit.pins.length) { toast('Place at least one pin first.'); return; }
+  if (edit.copyOf) {
+    openSheet(`<h2>Save as a new layout</h2><p>"${esc(edit.copyOf)}" is locked and stays as it is. Your ${edit.pins.length} pin(s) and ${edit.markups.length} markup(s) are kept under a new name.</p>
+      <label>Name of the new layout</label><input id="cp-n" maxlength="40" placeholder="e.g. Fiesta Sunday" autocomplete="off"><p class="err hidden" id="cp-err"></p>
+      <div class="actions"><button class="dark" id="cf-go">Save the new layout</button><button id="cf-x">Cancel</button></div>`);
+    $('cf-x').onclick = closeSheet;
+    $('cf-go').onclick = (e) => {
+      const n = $('cp-n').value.trim().replace(/\s+/g, ' '), err = (m) => { $('cp-err').textContent = m; $('cp-err').classList.remove('hidden'); };
+      if (!n) return err('Type a name for the new layout.');
+      if (isPreset(n)) return err('That is the name of the locked preset. Choose another name.');
+      if (/^day\b/i.test(n)) return err('Names starting with "Day" are kept for the daily pins. Choose another name.');
+      if (namedLayouts().some(x => x.toLowerCase() === n.toLowerCase())) return err('"' + n + '" already exists. Choose another name.');
+      doSave(n, e.currentTarget, true);
+    };
+    return;
+  }
   if (edit.target) {
     const n = edit.target;
     openSheet(`<h2>Save layout "${esc(n)}"?</h2><p>Replace the pins saved in "${esc(n)}" with these ${edit.pins.length} pin(s). Today's pins are not changed.</p>
@@ -1946,7 +1964,7 @@ function saveFlow() {
     $('cf-go').onclick = (e) => doSave(n, e.currentTarget, true);
     return;
   }
-  const names = namedLayouts();
+  const all = namedLayouts(), names = all.filter(n => !isPreset(n));   // the preset can't be replaced
   const pl = places();
   const missing = Object.keys(pl).filter(k => pl[k].active && !edit.pins.some(p => p.code === k)).length;
   openSheet(`<h2>Save and lock today's pins</h2>
@@ -1971,6 +1989,7 @@ function saveFlow() {
         named = $('sv-name').value.trim().replace(/\s+/g, ' ');
         if (!named) return err('Type a name for the layout.');
         if (/^day\b/i.test(named)) return err('Names starting with "Day" are kept for the daily pins. Choose another name.');
+        if (isPreset(named)) return err('That is the name of the locked preset. Choose another name.');
         if (names.some(n => n.toLowerCase() === named.toLowerCase())) return err('"' + named + '" already exists. Choose "Replace a layout I saved before" to overwrite it.');
       }
     }

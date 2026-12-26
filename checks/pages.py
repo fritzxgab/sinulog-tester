@@ -68,7 +68,7 @@ with sync_playwright() as p:
     f1.evaluate("(record('@TEST-101','@TEST-101',Date.now()+60000,'Out'), soonSync())")
     settled("data.people.find(p=>p.id==='@TEST-101').state==='Timed Out' && data.board.find(b=>b.code==='S1').deployed===4", 'Timed out on a phone: taken off the station')
     d.evaluate("call('saveLayout',{layout:'Day · '+data.date,mapVersion:'1.1',pins:[{code:'S1',x:400,y:300,level:'Ground'},{code:'S3',x:520,y:420,level:'Ground'},{code:'BASE',x:300,y:500,level:'Ground'}],markups:[]}).then(()=>refresh(true))")
-    settled("Object.keys(data.layouts||{}).length===1", 'Pins saved')
+    settled("(l => l && l.pins.length===3 && l.pins.some(p=>p.code==='S1' && +p.x===400 && +p.y===300))(data.layouts['Day · '+data.date]) && (data.layouts['Basilica Station Assignments']||{pins:[]}).pins.length===16", 'Pins saved for today, the locked preset untouched')
     d.evaluate("call('savePlace',{isNew:true,type:'Station',name:'Extra tent',label:'XT'}).then(()=>refresh(true))"); settled("Object.values(data.places).some(p=>p.name==='Extra tent')", 'Place added from the map')
     d.evaluate("""() => { queue.walkins.push({ id:'@2027-WAAAA-001', fields:{'Family Name':'Madeup','First Name':'Walkin','Type':'Volunteer','Category':'Others','Mobile':'09170000001','Allergies':'SHOULD NOT BE SENT','Date of Birth':'2000-01-01'}, consent:{walkin:true,officer:true,at:new Date().toISOString()}, at:new Date().toISOString() });
       queue.links.push({linkId:'LX1',card:'@TEST-SLV*001',holder:'@2027-WAAAA-001',start:new Date().toISOString()}); queue.scans.push({scanId:'WS1',time:new Date().toISOString(),id:'@TEST-SLV*001',holder:'@2027-WAAAA-001',device:'Base',action:'In'}); saveQueue(); sendNow(); }""")
